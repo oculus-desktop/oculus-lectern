@@ -98,6 +98,13 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         slide_view.zoom_changed.connect ((percent) => status_bar.zoom.percent = percent);
         slide_view.edited.connect (on_edited);
 
+        var new_button = new Gtk.Button.from_icon_name ("document-new") {
+            action_name = "win.new",
+            tooltip_markup = OculusCraft.Application.accel_tooltip ("win.new", _("New Presentation"))
+        };
+        new_button.update_property (Gtk.AccessibleProperty.LABEL, _("New Presentation"), -1);
+        header.pack_start (new_button);
+
         var open_button = new Gtk.Button.from_icon_name ("document-open") {
             action_name = "win.open",
             tooltip_markup = OculusCraft.Application.accel_tooltip ("win.open", _("Open"))
@@ -120,6 +127,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
 
         var recent_menu = new Menu ();
         var file_menu = new Menu ();
+        file_menu.append (_("New from Template…"), "win.new-template");
         file_menu.append (_("Save As…"), "win.save-as");
         file_menu.append (_("Export as PDF…"), "win.export-pdf");
         file_menu.append (_("Print…"), "win.print");
@@ -362,9 +370,13 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         deck_box.append (status_bar);
 
         var welcome = new Granite.Placeholder (_("Lectern")) {
-            description = _("Open a presentation to look through its slides."),
+            description = _("Create a presentation or open one."),
             icon = new ThemedIcon ("com.oculusdesktop.lectern")
         };
+        var new_welcome = welcome.append_button (new ThemedIcon ("document-new"), _("New Presentation"), _("Start with a blank presentation"));
+        new_welcome.clicked.connect (() => activate_action ("new", null));
+        var template_welcome = welcome.append_button (new ThemedIcon ("document-new"), _("New from Template"), _("Start from a built-in design"));
+        template_welcome.clicked.connect (() => activate_action ("new-template", null));
         var open_welcome = welcome.append_button (new ThemedIcon ("document-open"), _("Open"), _("Choose a presentation file"));
         open_welcome.clicked.connect (() => activate_action ("open", null));
 
@@ -383,8 +395,12 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         add_action (open);
 
         var new_deck = new SimpleAction ("new", null);
-        new_deck.activate.connect (() => start_blank ());
+        new_deck.activate.connect (() => on_new ());
         add_action (new_deck);
+
+        var new_template = new SimpleAction ("new-template", null);
+        new_template.activate.connect (() => on_new_from_template.begin ());
+        add_action (new_template);
 
         foreach (var entry in new string[] { "save", "save-as", "export-pdf", "print" }) {
             var action = new SimpleAction (entry, null);
@@ -520,6 +536,68 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
 
     public override void start_blank () {
         start_deck.begin (null);
+    }
+
+    /** A new presentation (`template` is a starter's name, or null for a blank one): here when this window is empty, else in a new window. */
+    public void on_new (string? template = null) {
+        var params = template == null ? null : params_json ("template", template);
+        if (is_blank) {
+            start_deck.begin (params);
+            return;
+        }
+        var window = new MainWindow (application);
+        window.start_deck.begin (params);
+        window.present ();
+    }
+
+    /** File > New from Template: pick a blank presentation or a built-in starter. */
+    public async void on_new_from_template () {
+        if (opening) {
+            return;
+        }
+        var listing = new Engine.Session ();
+        var starters = yield listing.execute ("file.templates", "{}");
+        var chooser = new OculusCraft.TemplateChooser () {
+            title = _("New from Template"),
+            accept_label = _("Create"),
+            icon_name = "x-office-presentation"
+        };
+        chooser.add ("", _("Blank Presentation"), _("An empty slide"), yield template_preview (null));
+        if (starters.ok && starters.result != null) {
+            try {
+                var array = Json.from_string (starters.result).get_object ().get_array_member ("templates");
+                for (int i = 0; i < array.get_length (); i++) {
+                    var item = array.get_object_element (i);
+                    var name = item.get_string_member ("name");
+                    var summary = item.has_member ("summary") ? item.get_string_member ("summary") : null;
+                    chooser.add (name, name, summary, yield template_preview (name));
+                }
+            } catch (Error e) {
+                warning ("Could not read the template list: %s", e.message);
+            }
+        }
+        var choice = yield chooser.choose (this);
+        if (choice != null) {
+            on_new (choice == "" ? null : choice);
+        }
+    }
+
+    // The first slide of a template, drawn on a session of its own.
+    private async Gtk.Widget? template_preview (string? template) {
+        var preview = new Engine.Session ();
+        var made = yield preview.new_deck (template == null ? null : params_json ("template", template));
+        if (!made.ok) {
+            return null;
+        }
+        var drawn = yield preview.render (0, 0.4);
+        if (drawn == null) {
+            return null;
+        }
+        var picture = new Gtk.Picture.for_paintable (drawn.texture) {
+            content_fit = Gtk.ContentFit.CONTAIN, can_shrink = true, width_request = 240, height_request = 135
+        };
+        picture.add_css_class ("lectern-slide");
+        return picture;
     }
 
     private async void start_deck (string? params_json) {

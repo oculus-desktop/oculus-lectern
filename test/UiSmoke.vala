@@ -267,6 +267,39 @@ private async void drive (Lectern.Application app) {
         assert ((yield window.engine.execute ("transition.set", "{\"kind\":\"none\",\"index\":1}")).ok);
     }
 
+    // New: a window that already has a deck starts the new one in another window; templates are listed.
+    {
+        var windows_before = 0;
+        foreach (var top in Gtk.Window.list_toplevels ()) {
+            if (top is Lectern.MainWindow) {
+                windows_before++;
+            }
+        }
+        var listing = new Lectern.Engine.Session ();
+        var starters = yield listing.execute ("file.templates", "{}");
+        assert (starters.ok);
+        var first = Json.from_string (starters.result).get_object ().get_array_member ("templates").get_object_element (0).get_string_member ("name");
+        window.on_new (first);
+        yield settle (1500);
+        Lectern.MainWindow? created = null;
+        foreach (var top in Gtk.Window.list_toplevels ()) {
+            if (top is Lectern.MainWindow && top != window && top != second) {
+                created = (Lectern.MainWindow) top;
+            }
+        }
+        assert (created != null && created.has_document);
+        assert (created.slide_count > 0);
+        created.force_close ();
+        yield settle (300);
+        var windows_after = 0;
+        foreach (var top in Gtk.Window.list_toplevels ()) {
+            if (top is Lectern.MainWindow) {
+                windows_after++;
+            }
+        }
+        assert (windows_after == windows_before);
+    }
+
     // Two monitors (only when the compositor has them): the show goes to the other screen and the presenter view opens here.
     if (Gdk.Display.get_default ().get_monitors ().get_n_items () > 1) {
         window.activate_action ("present", null);
