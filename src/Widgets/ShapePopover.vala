@@ -1,0 +1,169 @@
+/** Formats the selected shapes: fill, outline, order, rotation, alignment and size. */
+public class Lectern.ShapePopover : Gtk.Popover {
+    private Engine.Session session;
+    private Gtk.SpinButton outline_width = new Gtk.SpinButton.with_range (0, 20, 0.5) { value = 1 };
+    private Gtk.SpinButton pos_x = new Gtk.SpinButton.with_range (-2000, 4000, 1);
+    private Gtk.SpinButton pos_y = new Gtk.SpinButton.with_range (-2000, 4000, 1);
+    private Gtk.SpinButton size_w = new Gtk.SpinButton.with_range (1, 4000, 1);
+    private Gtk.SpinButton size_h = new Gtk.SpinButton.with_range (1, 4000, 1);
+
+    /** A command changed the deck; carries the state after it. */
+    public signal void changed (Json.Object? state);
+    /** A command was refused (usually: nothing is selected). */
+    public signal void refused ();
+
+    private const string[] COLORS = { "#ffffff", "#000000", "#c0392b", "#e67e22", "#f1c40f", "#27ae60", "#2980b9", "#8e44ad" };
+
+    public ShapePopover (Engine.Session session) {
+        this.session = session;
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8) { margin_start = 12, margin_end = 12, margin_top = 12, margin_bottom = 12 };
+        box.append (heading (_("Fill")));
+        box.append (swatches (true));
+        box.append (heading (_("Outline")));
+        box.append (swatches (false));
+        var width_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        width_row.append (new Gtk.Label (_("Width")) { xalign = 0, hexpand = true });
+        width_row.append (outline_width);
+        outline_width.update_property (Gtk.AccessibleProperty.LABEL, _("Outline width"), -1);
+        outline_width.value_changed.connect (() => run.begin ("shape.line", "{\"width\":%s}".printf (outline_width.value.to_str (new char[40]))));
+        box.append (width_row);
+        box.append (heading (_("Arrange")));
+        var order = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        order.add_css_class ("linked");
+        order.append (command_button ("go-top-symbolic", _("Bring to Front"), "arrange.bringToFront"));
+        order.append (command_button ("go-up-symbolic", _("Bring Forward"), "arrange.bringForward"));
+        order.append (command_button ("go-down-symbolic", _("Send Backward"), "arrange.sendBackward"));
+        order.append (command_button ("go-bottom-symbolic", _("Send to Back"), "arrange.sendToBack"));
+        box.append (order);
+        var turn = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        turn.add_css_class ("linked");
+        turn.append (command_button ("object-rotate-left-symbolic", _("Rotate Left"), "arrange.rotateLeft"));
+        turn.append (command_button ("object-rotate-right-symbolic", _("Rotate Right"), "arrange.rotateRight"));
+        turn.append (command_button ("object-flip-horizontal-symbolic", _("Flip Horizontal"), "arrange.flipHorizontal"));
+        turn.append (command_button ("object-flip-vertical-symbolic", _("Flip Vertical"), "arrange.flipVertical"));
+        box.append (turn);
+        var align = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        align.add_css_class ("linked");
+        string[] edges = { "left", "center", "right", "top", "middle", "bottom" };
+        string[] labels = { _("Align Left"), _("Align Center"), _("Align Right"), _("Align Top"), _("Align Middle"), _("Align Bottom") };
+        string[] icons = { "format-justify-left-symbolic", "format-justify-center-symbolic", "format-justify-right-symbolic",
+                           "go-top-symbolic", "view-more-horizontal-symbolic", "go-bottom-symbolic" };
+        for (int i = 0; i < edges.length; i++) {
+            align.append (command_button (icons[i], labels[i], "arrange.align", "{\"edge\":\"%s\"}".printf (edges[i])));
+        }
+        box.append (align);
+        box.append (heading (_("Position and Size")));
+        var grid = new Gtk.Grid () { row_spacing = 4, column_spacing = 6 };
+        grid.attach (new Gtk.Label (_("X")) { xalign = 1 }, 0, 0);
+        grid.attach (pos_x, 1, 0);
+        grid.attach (new Gtk.Label (_("Y")) { xalign = 1 }, 2, 0);
+        grid.attach (pos_y, 3, 0);
+        grid.attach (new Gtk.Label (_("W")) { xalign = 1 }, 0, 1);
+        grid.attach (size_w, 1, 1);
+        grid.attach (new Gtk.Label (_("H")) { xalign = 1 }, 2, 1);
+        grid.attach (size_h, 3, 1);
+        pos_x.update_property (Gtk.AccessibleProperty.LABEL, _("X position"), -1);
+        pos_y.update_property (Gtk.AccessibleProperty.LABEL, _("Y position"), -1);
+        size_w.update_property (Gtk.AccessibleProperty.LABEL, _("Width"), -1);
+        size_h.update_property (Gtk.AccessibleProperty.LABEL, _("Height"), -1);
+        box.append (grid);
+        var apply = new Gtk.Button.with_label (_("Apply Position and Size"));
+        apply.clicked.connect (() => set_position_size.begin (pos_x.value, pos_y.value, size_w.value, size_h.value));
+        box.append (apply);
+        child = box;
+        notify["visible"].connect (() => {
+            if (visible) {
+                read_geometry.begin ();
+            }
+        });
+    }
+
+    private Gtk.Widget heading (string text) {
+        var label = new Gtk.Label (text) { xalign = 0, margin_top = 4 };
+        label.add_css_class ("heading");
+        return label;
+    }
+
+    private Gtk.Widget command_button (string icon, string tip, string command, string params = "{}") {
+        var button = new Gtk.Button.from_icon_name (icon) { tooltip_text = tip };
+        button.update_property (Gtk.AccessibleProperty.LABEL, tip, -1);
+        button.clicked.connect (() => run.begin (command, params));
+        return button;
+    }
+
+    private Gtk.Widget swatches (bool fill) {
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+        foreach (var color in COLORS) {
+            var area = new Gtk.DrawingArea () { content_width = 18, content_height = 18 };
+            var chosen = color;
+            area.set_draw_func ((a, cr, w, h) => {
+                var rgba = Gdk.RGBA ();
+                rgba.parse (chosen);
+                cr.set_source_rgba (rgba.red, rgba.green, rgba.blue, 1);
+                cr.rectangle (0, 0, w, h);
+                cr.fill ();
+                cr.set_source_rgba (0, 0, 0, 0.3);
+                cr.rectangle (0.5, 0.5, w - 1, h - 1);
+                cr.stroke ();
+            });
+            var name = fill ? _("Fill %s").printf (color) : _("Outline %s").printf (color);
+            var button = new Gtk.Button () { child = area, tooltip_text = name };
+            button.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+            button.clicked.connect (() => run.begin (fill ? "shape.fill" : "shape.line", "{\"color\":\"%s\"}".printf (chosen)));
+            row.append (button);
+        }
+        var none = new Gtk.Button.with_label (_("None"));
+        none.clicked.connect (() => run.begin (fill ? "shape.fill" : "shape.line", "{\"none\":true}"));
+        row.append (none);
+        return row;
+    }
+
+    /** Runs a formatting command on the selection; false when the engine refused it. */
+    public async bool run (string command, string params) {
+        var result = yield session.execute (command, params);
+        if (result.ok) {
+            changed (result.state);
+            yield read_geometry ();
+        } else {
+            refused ();
+        }
+        return result.ok;
+    }
+
+    private async void set_position_size (double x, double y, double w, double h) {
+        var d = new char[40];
+        var args = "{\"x\":%s,".printf (x.to_str (d)) + "\"y\":%s,".printf (y.to_str (d)) +
+                   "\"w\":%s,".printf (w.to_str (d)) + "\"h\":%s}".printf (h.to_str (d));
+        yield run ("shape.sizePosition", args);
+    }
+
+    // Shows the selected shape's box in the fields.
+    private async void read_geometry () {
+        var result = yield session.execute ("shape.inspect", "{}");
+        if (!result.ok || result.result == null) {
+            return;
+        }
+        try {
+            var root = Json.from_string (result.result).get_object ();
+            if (!root.has_member ("box")) {
+                return;
+            }
+            var node = root.get_member ("box");
+            if (node.get_node_type () == Json.NodeType.ARRAY) {
+                var box = node.get_array ();
+                pos_x.value = box.get_double_element (0);
+                pos_y.value = box.get_double_element (1);
+                size_w.value = box.get_double_element (2);
+                size_h.value = box.get_double_element (3);
+            } else if (node.get_node_type () == Json.NodeType.OBJECT) {
+                var box = node.get_object ();
+                pos_x.value = box.get_double_member ("x");
+                pos_y.value = box.get_double_member ("y");
+                size_w.value = box.get_double_member ("w");
+                size_h.value = box.get_double_member ("h");
+            }
+        } catch (Error e) {
+            // No box to show.
+        }
+    }
+}

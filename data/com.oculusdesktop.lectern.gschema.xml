@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema path="/com/oculusdesktop/lectern/" id="com.oculusdesktop.lectern">
+    <key name="window-maximized" type="b">
+      <default>false</default>
+      <summary>Whether the window was maximized on last run</summary>
+      <description>Whether the window was maximized on last run</description>
+    </key>
+    <key name="window-height" type="i">
+      <default>720</default>
+      <summary>Most recent window height</summary>
+      <description>Most recent window height</description>
+    </key>
+    <key name="window-width" type="i">
+      <default>1100</default>
+      <summary>Most recent window width</summary>
+      <description>Most recent window width</description>
+    </key>
+    <key name="presenter-view" type="b">
+      <default>true</default>
+      <summary>Presenter view</summary>
+      <description>Show the presenter view on this screen when a second screen shows the slides</description>
+    </key>
+    <key name="pen-color" type="s">
+      <default>'#d91a1a'</default>
+      <summary>Pen colour</summary>
+      <description>The colour of the pen in a slide show, as a CSS colour</description>
+    </key>
+  </schema>
+</schemalist>

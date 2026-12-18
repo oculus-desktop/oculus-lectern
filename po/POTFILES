@@ -1,0 +1,16 @@
+data/com.oculusdesktop.lectern.desktop.in
+data/com.oculusdesktop.lectern.metainfo.xml.in
+src/Application.vala
+src/MainWindow.vala
+src/Widgets/AnimationPopover.vala
+src/Widgets/ChartDataDialog.vala
+src/Widgets/CommentsPopover.vala
+src/Widgets/DeckFinder.vala
+src/Widgets/DesignPopover.vala
+src/Widgets/FormatBar.vala
+src/Widgets/PresenterView.vala
+src/Widgets/ShapePopover.vala
+src/Widgets/SlideShow.vala
+src/Widgets/SpellingDialog.vala
+src/Widgets/ThesaurusDialog.vala
+src/Widgets/TransitionPopover.vala

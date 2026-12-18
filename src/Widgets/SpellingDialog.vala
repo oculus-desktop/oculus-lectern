@@ -1,0 +1,156 @@
+/** Spelling: steps through the misspelled words of the deck with the engine's suggestions. */
+public class Lectern.SpellingDialog : Granite.Dialog {
+    private Engine.Session session;
+    private Json.Array issues;
+    private int at = 0;
+    private Gtk.Label word_label = new Gtk.Label ("") { xalign = 0 };
+    private Gtk.Label where_label = new Gtk.Label ("") { xalign = 0 };
+    private Gtk.ListBox suggestions = new Gtk.ListBox ();
+    private Gtk.Button change_button;
+    private Gtk.Button change_all_button;
+    private Gtk.Button skip_button;
+    private Gtk.Button add_button_;
+
+    /** Text was changed; carries the state after it. */
+    public signal void changed (Json.Object? state);
+    /** The slide holding the word on screen, so the main window can follow along. */
+    public signal void visiting (int slide);
+
+    /** Words left to look at (test access). */
+    public int remaining { get { return issues != null ? (int) issues.get_length () - at : 0; } }
+
+    public SpellingDialog (Engine.Session session) {
+        Object (title: _("Spelling"), modal: true, resizable: false);
+        this.session = session;
+        default_width = 380;
+        word_label.add_css_class ("title-2");
+        where_label.add_css_class (Granite.CssClass.DIM);
+        suggestions.add_css_class ("rich-list");
+        var scroller = new Gtk.ScrolledWindow () {
+            child = suggestions, min_content_height = 140, hscrollbar_policy = Gtk.PolicyType.NEVER
+        };
+        var box = get_content_area ();
+        box.append (word_label);
+        box.append (where_label);
+        box.append (new Gtk.Label (_("Suggestions")) { xalign = 0, margin_top = 12 });
+        box.append (scroller);
+        skip_button = (Gtk.Button) add_button (_("Ignore"), Gtk.ResponseType.NO);
+        add_button_ = (Gtk.Button) add_button (_("Add to Dictionary"), Gtk.ResponseType.APPLY);
+        change_all_button = (Gtk.Button) add_button (_("Change All"), Gtk.ResponseType.YES);
+        change_button = (Gtk.Button) add_button (_("Change"), Gtk.ResponseType.ACCEPT);
+        change_button.add_css_class ("suggested-action");
+        response.connect ((code) => {
+            switch (code) {
+                case Gtk.ResponseType.ACCEPT: change.begin (false); break;
+                case Gtk.ResponseType.YES: change.begin (true); break;
+                case Gtk.ResponseType.NO: advance (); break;
+                case Gtk.ResponseType.APPLY: add_to_dictionary.begin (); break;
+                default: destroy (); break;
+            }
+        });
+    }
+
+    /** Reads the misspellings; false when there are none. */
+    public async bool start () {
+        var result = yield session.execute ("review.spelling", "{}");
+        issues = new Json.Array ();
+        if (result.ok && result.result != null) {
+            try {
+                issues = Json.from_string (result.result).get_array ();
+            } catch (Error e) {
+                issues = new Json.Array ();
+            }
+        }
+        at = 0;
+        show_current ();
+        return issues.get_length () > 0;
+    }
+
+    private Json.Object? current () {
+        return at < issues.get_length () ? issues.get_object_element (at) : null;
+    }
+
+    private void advance () {
+        at++;
+        show_current ();
+    }
+
+    private void show_current () {
+        suggestions.remove_all ();
+        var issue = current ();
+        if (issue == null) {
+            word_label.label = _("Spelling check complete");
+            where_label.label = "";
+            foreach (var b in new Gtk.Button[] { change_button, change_all_button, skip_button, add_button_ }) {
+                b.sensitive = false;
+            }
+            return;
+        }
+        var repeated = issue.has_member ("repeated") && issue.get_boolean_member ("repeated");
+        word_label.label = issue.get_string_member ("word");
+        where_label.label = repeated
+            ? _("Repeated word on slide %d").printf ((int) issue.get_int_member ("slide") + 1)
+            : _("Slide %d").printf ((int) issue.get_int_member ("slide") + 1);
+        visiting ((int) issue.get_int_member ("slide"));
+        var fixable = !repeated && !issue.has_member ("notes") && issue.has_member ("shape");
+        change_button.sensitive = fixable;
+        change_all_button.sensitive = fixable;
+        skip_button.sensitive = true;
+        add_button_.sensitive = !repeated;
+        if (issue.has_member ("suggestions")) {
+            var list = issue.get_array_member ("suggestions");
+            for (int i = 0; i < list.get_length (); i++) {
+                suggestions.append (new Gtk.Label (list.get_string_element (i)) { xalign = 0 });
+            }
+            if (list.get_length () > 0) {
+                suggestions.select_row (suggestions.get_row_at_index (0));
+            }
+        }
+    }
+
+    private static string quote (string text) {
+        return Json.to_string (new Json.Node.alloc ().init_string (text), false);
+    }
+
+    private async void change (bool all) {
+        var issue = current ();
+        var row = suggestions.get_selected_row ();
+        if (issue == null || row == null) {
+            return;
+        }
+        var replacement = ((Gtk.Label) row.child).label;
+        var b = new StringBuilder ("{");
+        b.append ("\"shape\":%d,".printf ((int) issue.get_int_member ("shape")));
+        b.append ("\"word\":%s,\"to\":%s".printf (quote (issue.get_string_member ("word")), quote (replacement)));
+        if (all) {
+            b.append (",\"all\":true");
+        } else {
+            foreach (var key in new string[] { "para", "start", "row", "col" }) {
+                if (issue.has_member (key)) {
+                    b.append (",\"%s\":%d".printf (key, (int) issue.get_int_member (key)));
+                }
+            }
+        }
+        b.append ("}");
+        var result = yield session.execute ("review.spellingChange", b.str);
+        if (result.ok) {
+            changed (result.state);
+            // Offsets shift after a change, so read the list again and carry on from the same word.
+            var seen = at;
+            yield start ();
+            at = int.min (seen, (int) issues.get_length ());
+            show_current ();
+        }
+    }
+
+    private async void add_to_dictionary () {
+        var issue = current ();
+        if (issue == null) {
+            return;
+        }
+        var result = yield session.execute ("review.addToDictionary", "{\"word\":%s}".printf (quote (issue.get_string_member ("word"))));
+        if (result.ok) {
+            advance ();
+        }
+    }
+}

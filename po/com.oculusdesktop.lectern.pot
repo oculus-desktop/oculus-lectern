@@ -1,0 +1,1028 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the com.oculusdesktop.lectern package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: com.oculusdesktop.lectern\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-18 11:54-0500\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: data/com.oculusdesktop.lectern.desktop.in:5
+#: data/com.oculusdesktop.lectern.metainfo.xml.in:6 src/MainWindow.vala:26
+#: src/MainWindow.vala:59 src/MainWindow.vala:84 src/MainWindow.vala:328
+msgid "Lectern"
+msgstr ""
+
+#: data/com.oculusdesktop.lectern.desktop.in:6 src/MainWindow.vala:1297
+#: src/MainWindow.vala:1331
+msgid "Presentations"
+msgstr ""
+
+#: data/com.oculusdesktop.lectern.desktop.in:7
+#: data/com.oculusdesktop.lectern.metainfo.xml.in:7
+msgid "Create and give presentations"
+msgstr ""
+
+#: data/com.oculusdesktop.lectern.desktop.in:9
+msgid "presentation;slides;slideshow;powerpoint;pptx;ppt;deck;impress;office;"
+msgstr ""
+
+#: data/com.oculusdesktop.lectern.desktop.in:22
+msgid "New Presentation"
+msgstr ""
+
+#: data/com.oculusdesktop.lectern.metainfo.xml.in:9
+msgid "Oculus Desktop Project"
+msgstr ""
+
+#: data/com.oculusdesktop.lectern.metainfo.xml.in:12
+msgid ""
+"Lectern is a presentation app for Oculus Desktop. Open PowerPoint "
+"presentations, edit slides, and present them. Early software."
+msgstr ""
+
+#: data/com.oculusdesktop.lectern.metainfo.xml.in:14
+msgid "Edit text, shapes, pictures, tables, charts and diagrams on slides"
+msgstr ""
+
+#: data/com.oculusdesktop.lectern.metainfo.xml.in:15
+msgid "Themes, layouts, backgrounds and slide sizes"
+msgstr ""
+
+#: data/com.oculusdesktop.lectern.metainfo.xml.in:16
+msgid "Slide shows with transitions, animations, video and audio"
+msgstr ""
+
+#: data/com.oculusdesktop.lectern.metainfo.xml.in:17
+msgid ""
+"Presenter view with notes and a timer, pen, highlighter and laser pointer"
+msgstr ""
+
+#: data/com.oculusdesktop.lectern.metainfo.xml.in:18
+msgid "Comments, hyperlinks, spelling and a thesaurus"
+msgstr ""
+
+#: data/com.oculusdesktop.lectern.metainfo.xml.in:19
+msgid "Export to PDF and print"
+msgstr ""
+
+#: data/com.oculusdesktop.lectern.metainfo.xml.in:21
+msgid ""
+"Lectern is built on the DeckCraft engine. It is not affiliated with or "
+"endorsed by Microsoft."
+msgstr ""
+
+#: data/com.oculusdesktop.lectern.metainfo.xml.in:43
+msgid ""
+"First development version: opens, edits, saves and presents presentations."
+msgstr ""
+
+#: src/Application.vala:16 src/MainWindow.vala:568
+msgid "Untitled Presentation"
+msgstr ""
+
+#: src/Application.vala:22
+msgid "Start a new presentation"
+msgstr ""
+
+#: src/MainWindow.vala:60
+msgid "presentation"
+msgstr ""
+
+#: src/MainWindow.vala:66
+msgid "Presentation (.pptx)"
+msgstr ""
+
+#: src/MainWindow.vala:66
+msgid "Lectern Presentation (.deckcraft)"
+msgstr ""
+
+#: src/MainWindow.vala:67
+msgid "There are unsaved changes in a presentation"
+msgstr ""
+
+#: src/MainWindow.vala:95 src/MainWindow.vala:97 src/MainWindow.vala:332
+msgid "Open"
+msgstr ""
+
+#: src/MainWindow.vala:102 src/MainWindow.vala:104 src/MainWindow.vala:1299
+msgid "Save"
+msgstr ""
+
+#: src/MainWindow.vala:109 src/MainWindow.vala:1312
+msgid "Undo"
+msgstr ""
+
+#: src/MainWindow.vala:110 src/MainWindow.vala:1313
+msgid "Redo"
+msgstr ""
+
+#: src/MainWindow.vala:115 src/MainWindow.vala:1300
+msgid "Save As…"
+msgstr ""
+
+#: src/MainWindow.vala:116
+msgid "Export as PDF…"
+msgstr ""
+
+#: src/MainWindow.vala:117 src/MainWindow.vala:1301
+msgid "Print…"
+msgstr ""
+
+#: src/MainWindow.vala:119
+msgid "Open Recent"
+msgstr ""
+
+#: src/MainWindow.vala:122 src/MainWindow.vala:1315
+msgid "Find…"
+msgstr ""
+
+#: src/MainWindow.vala:123
+msgid "Check Spelling…"
+msgstr ""
+
+#: src/MainWindow.vala:124
+msgid "Thesaurus…"
+msgstr ""
+
+#: src/MainWindow.vala:125 src/MainWindow.vala:284
+#: src/Widgets/PresenterView.vala:105
+msgid "Speaker Notes"
+msgstr ""
+
+#: src/MainWindow.vala:128 src/MainWindow.vala:1003 src/MainWindow.vala:1308
+msgid "Preferences"
+msgstr ""
+
+#: src/MainWindow.vala:129 src/MainWindow.vala:1320
+msgid "Keyboard Shortcuts"
+msgstr ""
+
+#: src/MainWindow.vala:130
+msgid "About Lectern"
+msgstr ""
+
+#: src/MainWindow.vala:136 src/MainWindow.vala:138
+msgid "Main Menu"
+msgstr ""
+
+#: src/MainWindow.vala:140
+msgid "No Recent Presentations"
+msgstr ""
+
+#: src/MainWindow.vala:143 src/MainWindow.vala:145 src/MainWindow.vala:234
+#: src/MainWindow.vala:1307
+msgid "New Slide"
+msgstr ""
+
+#: src/MainWindow.vala:150 src/MainWindow.vala:153
+msgid "New Slide with Layout"
+msgstr ""
+
+#: src/MainWindow.vala:156
+msgid "Present"
+msgstr ""
+
+#: src/MainWindow.vala:158
+msgid "Start the slide show"
+msgstr ""
+
+#: src/MainWindow.vala:164
+msgid "Text Box"
+msgstr ""
+
+#: src/MainWindow.vala:165
+msgid "Picture…"
+msgstr ""
+
+#: src/MainWindow.vala:166
+msgid "Table"
+msgstr ""
+
+#: src/MainWindow.vala:167
+msgid "Link…"
+msgstr ""
+
+#: src/MainWindow.vala:168
+msgid "Diagram…"
+msgstr ""
+
+#: src/MainWindow.vala:169
+msgid "Decorative Text…"
+msgstr ""
+
+#: src/MainWindow.vala:171
+msgid "Column Chart"
+msgstr ""
+
+#: src/MainWindow.vala:172
+msgid "Bar Chart"
+msgstr ""
+
+#: src/MainWindow.vala:173
+msgid "Line Chart"
+msgstr ""
+
+#: src/MainWindow.vala:174
+msgid "Pie Chart"
+msgstr ""
+
+#: src/MainWindow.vala:175
+msgid "Edit Chart Data…"
+msgstr ""
+
+#: src/MainWindow.vala:176
+msgid "Charts"
+msgstr ""
+
+#: src/MainWindow.vala:178
+msgid "Rectangle"
+msgstr ""
+
+#: src/MainWindow.vala:179
+msgid "Rounded Rectangle"
+msgstr ""
+
+#: src/MainWindow.vala:180
+msgid "Ellipse"
+msgstr ""
+
+#: src/MainWindow.vala:181
+msgid "Triangle"
+msgstr ""
+
+#: src/MainWindow.vala:182
+msgid "Arrow"
+msgstr ""
+
+#: src/MainWindow.vala:183
+msgid "Shapes"
+msgstr ""
+
+#: src/MainWindow.vala:185 src/MainWindow.vala:946 src/MainWindow.vala:975
+msgid "Insert"
+msgstr ""
+
+#: src/MainWindow.vala:187
+msgid "Insert a text box, shape or table"
+msgstr ""
+
+#: src/MainWindow.vala:197
+msgid "Design"
+msgstr ""
+
+#: src/MainWindow.vala:200
+msgid "Choose a theme and colour variant"
+msgstr ""
+
+#: src/MainWindow.vala:209
+msgid "Select a shape first"
+msgstr ""
+
+#: src/MainWindow.vala:211
+msgid "Shape"
+msgstr ""
+
+#: src/MainWindow.vala:214
+msgid "Format the selected shape"
+msgstr ""
+
+#: src/MainWindow.vala:223
+msgid "Comments on this slide"
+msgstr ""
+
+#: src/MainWindow.vala:225
+msgid "Comments"
+msgstr ""
+
+#: src/MainWindow.vala:232 src/MainWindow.vala:1306
+msgid "Slides"
+msgstr ""
+
+#: src/MainWindow.vala:235 src/MainWindow.vala:941
+msgid "Layout"
+msgstr ""
+
+#: src/MainWindow.vala:236 src/MainWindow.vala:1309
+msgid "Duplicate Slide"
+msgstr ""
+
+#: src/MainWindow.vala:237 src/MainWindow.vala:1310
+msgid "Delete Slide"
+msgstr ""
+
+#: src/MainWindow.vala:239
+msgid "Move Slide Up"
+msgstr ""
+
+#: src/MainWindow.vala:240
+msgid "Move Slide Down"
+msgstr ""
+
+#: src/MainWindow.vala:285
+msgid "Click to add speaker notes"
+msgstr ""
+
+#: src/MainWindow.vala:329
+msgid "Open a presentation to look through its slides."
+msgstr ""
+
+#: src/MainWindow.vala:332
+msgid "Choose a presentation file"
+msgstr ""
+
+#: src/MainWindow.vala:512
+msgid "The presentation could not be saved."
+msgstr ""
+
+#: src/MainWindow.vala:523
+msgid "The presentation could not be exported."
+msgstr ""
+
+#: src/MainWindow.vala:614 src/Widgets/SpellingDialog.vala:93
+#, c-format
+msgid "Slide %d"
+msgstr ""
+
+#. Shows slide `index`, the one after it, and the notes.
+#: src/MainWindow.vala:687 src/Widgets/PresenterView.vala:162
+#, c-format
+msgid "Slide %d of %d"
+msgstr ""
+
+#: src/MainWindow.vala:776
+msgid "Select some text or a shape to link first."
+msgstr ""
+
+#: src/MainWindow.vala:799
+msgid "No spelling mistakes found"
+msgstr ""
+
+#: src/MainWindow.vala:823
+msgid "Select or place the caret in a word to look it up"
+msgstr ""
+
+#: src/MainWindow.vala:860
+msgid "There is no chart on this slide"
+msgstr ""
+
+#: src/MainWindow.vala:934
+msgid "List"
+msgstr ""
+
+#: src/MainWindow.vala:934
+msgid "Process"
+msgstr ""
+
+#: src/MainWindow.vala:934
+msgid "Cycle"
+msgstr ""
+
+#: src/MainWindow.vala:934
+msgid "Hierarchy"
+msgstr ""
+
+#: src/MainWindow.vala:934
+msgid "Pyramid"
+msgstr ""
+
+#: src/MainWindow.vala:934
+msgid "Matrix"
+msgstr ""
+
+#: src/MainWindow.vala:936
+msgid ""
+"First\n"
+"Second\n"
+"Third"
+msgstr ""
+
+#: src/MainWindow.vala:937
+msgid "Items, one per line"
+msgstr ""
+
+#: src/MainWindow.vala:942
+msgid "Items"
+msgstr ""
+
+#: src/MainWindow.vala:943
+msgid "One item per line. Start a line with a tab for a sub-point."
+msgstr ""
+
+#: src/MainWindow.vala:946
+msgid "Insert Diagram"
+msgstr ""
+
+#: src/MainWindow.vala:970
+msgid "Your text here"
+msgstr ""
+
+#: src/MainWindow.vala:973
+msgid "Text"
+msgstr ""
+
+#: src/MainWindow.vala:974
+msgid "Style"
+msgstr ""
+
+#: src/MainWindow.vala:975
+msgid "Decorative Text"
+msgstr ""
+
+#: src/MainWindow.vala:987
+msgid "Pen Colour"
+msgstr ""
+
+#: src/MainWindow.vala:997
+msgid "Pen colour"
+msgstr ""
+
+#: src/MainWindow.vala:998
+msgid "Show the presenter view on this screen"
+msgstr ""
+
+#: src/MainWindow.vala:1000 src/MainWindow.vala:1303
+#: src/Widgets/SlideShow.vala:254
+msgid "Slide Show"
+msgstr ""
+
+#: src/MainWindow.vala:1001
+msgid "Show presenter view on this screen:"
+msgstr ""
+
+#: src/MainWindow.vala:1002
+msgid "Pen colour:"
+msgstr ""
+
+#: src/MainWindow.vala:1007
+msgid "Web address"
+msgstr ""
+
+#: src/MainWindow.vala:1007
+msgid "Slide in this presentation"
+msgstr ""
+
+#: src/MainWindow.vala:1011
+msgid "Link to"
+msgstr ""
+
+#: src/MainWindow.vala:1012
+msgid "Address"
+msgstr ""
+
+#: src/MainWindow.vala:1013 src/Widgets/DesignPopover.vala:22
+msgid "Slide"
+msgstr ""
+
+#: src/MainWindow.vala:1019
+msgid "Link"
+msgstr ""
+
+#: src/MainWindow.vala:1019 src/Widgets/ChartDataDialog.vala:48
+msgid "Apply"
+msgstr ""
+
+#: src/MainWindow.vala:1186
+msgid "Insert Picture"
+msgstr ""
+
+#: src/MainWindow.vala:1186
+msgid "Pictures"
+msgstr ""
+
+#: src/MainWindow.vala:1298
+msgid "Open…"
+msgstr ""
+
+#: src/MainWindow.vala:1302
+msgid "Quit"
+msgstr ""
+
+#: src/MainWindow.vala:1304
+msgid "Start from the First Slide"
+msgstr ""
+
+#: src/MainWindow.vala:1305
+msgid "Start from this Slide"
+msgstr ""
+
+#: src/MainWindow.vala:1311
+msgid "Editing"
+msgstr ""
+
+#: src/MainWindow.vala:1314
+msgid "Find and View"
+msgstr ""
+
+#: src/MainWindow.vala:1316
+msgid "Zoom In"
+msgstr ""
+
+#: src/MainWindow.vala:1317
+msgid "Zoom Out"
+msgstr ""
+
+#: src/MainWindow.vala:1318
+msgid "Reset Zoom"
+msgstr ""
+
+#: src/MainWindow.vala:1319
+msgid "General"
+msgstr ""
+
+#: src/MainWindow.vala:1326
+msgid ""
+"Present and view slide decks. Lectern is not affiliated with or endorsed by "
+"Microsoft."
+msgstr ""
+
+#: src/MainWindow.vala:1327
+msgid "Presentation engine"
+msgstr ""
+
+#: src/MainWindow.vala:1331
+msgid "Open Presentation"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:14
+msgid "Chart Data"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:24
+msgid "Title"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:25
+msgid "Type"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:26
+msgid "Legend"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:27
+msgid "Data labels"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:28
+msgid "Gridlines"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:31
+msgid "Add Row"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:37
+msgid "Add Series"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:47
+msgid "Cancel"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:79 src/Widgets/ChartDataDialog.vala:81
+#: src/Widgets/ChartDataDialog.vala:82 src/Widgets/ChartDataDialog.vala:83
+msgid "Keep current"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:79
+msgid "Column"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:79
+msgid "Bar"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:79
+msgid "Line"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:79
+msgid "Pie"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:79
+msgid "Doughnut"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:79
+msgid "Area"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:79
+msgid "Scatter"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:79
+msgid "Stacked Column"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:81 src/Widgets/ShapePopover.vala:115
+msgid "None"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:81
+msgid "Bottom"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:81
+msgid "Top"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:81
+msgid "Left"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:81
+msgid "Right"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:82 src/Widgets/ChartDataDialog.vala:83
+msgid "Show"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:82 src/Widgets/ChartDataDialog.vala:83
+msgid "Hide"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:156
+msgid "Category"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:158
+#, c-format
+msgid "Series %d name"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:162
+#, c-format
+msgid "Category %d"
+msgstr ""
+
+#: src/Widgets/ChartDataDialog.vala:165
+#, c-format
+msgid "Row %d, series %d"
+msgstr ""
+
+#: src/Widgets/CommentsPopover.vala:6
+msgid "Add a comment…"
+msgstr ""
+
+#: src/Widgets/CommentsPopover.vala:19
+msgid "Add"
+msgstr ""
+
+#: src/Widgets/CommentsPopover.vala:86
+msgid "No comments on this slide"
+msgstr ""
+
+#: src/Widgets/CommentsPopover.vala:99
+msgid "Unknown author"
+msgstr ""
+
+#: src/Widgets/CommentsPopover.vala:107 src/Widgets/CommentsPopover.vala:109
+msgid "Resolved"
+msgstr ""
+
+#: src/Widgets/CommentsPopover.vala:112 src/Widgets/CommentsPopover.vala:114
+msgid "Delete Comment"
+msgstr ""
+
+#: src/Widgets/CommentsPopover.vala:127
+msgid "Reply…"
+msgstr ""
+
+#: src/Widgets/DeckFinder.vala:24
+msgid "Find in Presentation"
+msgstr ""
+
+#: src/Widgets/DeckFinder.vala:58
+msgid "No matches"
+msgstr ""
+
+#: src/Widgets/DeckFinder.vala:80
+#, c-format
+msgid "%d slide"
+msgid_plural "%d slides"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Widgets/DesignPopover.vala:17
+msgid "Themes"
+msgstr ""
+
+#: src/Widgets/DesignPopover.vala:19
+msgid "Variants"
+msgstr ""
+
+#: src/Widgets/DesignPopover.vala:39
+msgid "Apply background to all slides"
+msgstr ""
+
+#: src/Widgets/DesignPopover.vala:47
+msgid "Widescreen 16:9"
+msgstr ""
+
+#: src/Widgets/DesignPopover.vala:47
+msgid "Standard 4:3"
+msgstr ""
+
+#: src/Widgets/DesignPopover.vala:56
+msgid "White"
+msgstr ""
+
+#: src/Widgets/DesignPopover.vala:56
+msgid "Light Grey"
+msgstr ""
+
+#: src/Widgets/DesignPopover.vala:56
+msgid "Light Blue"
+msgstr ""
+
+#: src/Widgets/DesignPopover.vala:56
+msgid "Light Yellow"
+msgstr ""
+
+#: src/Widgets/DesignPopover.vala:56
+msgid "Dark Grey"
+msgstr ""
+
+#: src/Widgets/DesignPopover.vala:56
+msgid "Black"
+msgstr ""
+
+#: src/Widgets/DesignPopover.vala:67 src/Widgets/DesignPopover.vala:68
+#, c-format
+msgid "Background: %s"
+msgstr ""
+
+#: src/Widgets/DesignPopover.vala:73
+msgid "Reset"
+msgstr ""
+
+#: src/Widgets/FormatBar.vala:41
+msgid "Bold"
+msgstr ""
+
+#: src/Widgets/FormatBar.vala:42
+msgid "Italic"
+msgstr ""
+
+#: src/Widgets/FormatBar.vala:43
+msgid "Underline"
+msgstr ""
+
+#: src/Widgets/FormatBar.vala:49
+msgid "Text Colour"
+msgstr ""
+
+#: src/Widgets/FormatBar.vala:54 src/Widgets/ShapePopover.vala:48
+msgid "Align Left"
+msgstr ""
+
+#: src/Widgets/FormatBar.vala:54
+msgid "Centre"
+msgstr ""
+
+#: src/Widgets/FormatBar.vala:54 src/Widgets/ShapePopover.vala:48
+msgid "Align Right"
+msgstr ""
+
+#: src/Widgets/FormatBar.vala:54
+msgid "Justify"
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:17 src/Widgets/PresenterView.vala:172
+msgid "Next"
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:23
+msgid "Presenter View"
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:31 src/Widgets/PresenterView.vala:32
+msgid "Previous Slide"
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:34 src/Widgets/PresenterView.vala:35
+msgid "Next Slide"
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:47
+msgid "Pointer"
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:47
+msgid "Laser Pointer"
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:47
+msgid "Pen"
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:47
+msgid "Highlighter"
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:68 src/Widgets/PresenterView.vala:69
+msgid "Erase All Ink on This Slide"
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:73
+msgid "End Show"
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:80
+msgid "Time elapsed"
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:88
+msgid "Current slide"
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:89
+msgid "Next slide"
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:164
+msgid "No speaker notes for this slide."
+msgstr ""
+
+#: src/Widgets/PresenterView.vala:175
+msgid "End of show"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:20
+msgid "Fill"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:22
+msgid "Outline"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:25 src/Widgets/ShapePopover.vala:67
+msgid "Width"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:27
+msgid "Outline width"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:30
+msgid "Arrange"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:33
+msgid "Bring to Front"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:34
+msgid "Bring Forward"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:35
+msgid "Send Backward"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:36
+msgid "Send to Back"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:40
+msgid "Rotate Left"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:41
+msgid "Rotate Right"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:42
+msgid "Flip Horizontal"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:43
+msgid "Flip Vertical"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:48
+msgid "Align Center"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:48
+msgid "Align Top"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:48
+msgid "Align Middle"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:48
+msgid "Align Bottom"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:55
+msgid "Position and Size"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:57
+msgid "X"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:59
+msgid "Y"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:61
+msgid "W"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:63
+msgid "H"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:65
+msgid "X position"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:66
+msgid "Y position"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:68
+msgid "Height"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:70
+msgid "Apply Position and Size"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:109
+#, c-format
+msgid "Fill %s"
+msgstr ""
+
+#: src/Widgets/ShapePopover.vala:109
+#, c-format
+msgid "Outline %s"
+msgstr ""
+
+#: src/Widgets/SlideShow.vala:329
+msgid "Presenting"
+msgstr ""
+
+#: src/Widgets/SpellingDialog.vala:23
+msgid "Spelling"
+msgstr ""
+
+#: src/Widgets/SpellingDialog.vala:35
+msgid "Suggestions"
+msgstr ""
+
+#: src/Widgets/SpellingDialog.vala:37
+msgid "Ignore"
+msgstr ""
+
+#: src/Widgets/SpellingDialog.vala:38
+msgid "Add to Dictionary"
+msgstr ""
+
+#: src/Widgets/SpellingDialog.vala:39
+msgid "Change All"
+msgstr ""
+
+#: src/Widgets/SpellingDialog.vala:40
+msgid "Change"
+msgstr ""
+
+#: src/Widgets/SpellingDialog.vala:82
+msgid "Spelling check complete"
+msgstr ""
+
+#: src/Widgets/SpellingDialog.vala:92
+#, c-format
+msgid "Repeated word on slide %d"
+msgstr ""
+
+#: src/Widgets/ThesaurusDialog.vala:14
+msgid "Thesaurus"
+msgstr ""
+
+#: src/Widgets/ThesaurusDialog.vala:26
+msgid "Close"
+msgstr ""
+
+#: src/Widgets/ThesaurusDialog.vala:56
+#, c-format
+msgid "Replace with “%s”"
+msgstr ""

@@ -1,0 +1,23 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+
+Name=Lectern
+GenericName=Presentations
+Comment=Create and give presentations
+Categories=Office;Presentation;
+Keywords=presentation;slides;slideshow;powerpoint;pptx;ppt;deck;impress;office;
+MimeType=application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.openxmlformats-officedocument.presentationml.slideshow;application/vnd.openxmlformats-officedocument.presentationml.template;application/vnd.ms-powerpoint;application/vnd.oasis.opendocument.presentation;
+
+Icon=com.oculusdesktop.lectern
+# Not DBusActivatable: GIO would then send the raw URI of a file (onedrive://...) over D-Bus and skip Exec, so files on
+# online accounts would never reach the document portal.
+Exec=com.oculusdesktop.lectern %F
+Actions=new-document;
+Terminal=false
+StartupNotify=true
+OnlyShowIn=Pantheon;
+
+[Desktop Action new-document]
+Name=New Presentation
+Exec=com.oculusdesktop.lectern --new-document

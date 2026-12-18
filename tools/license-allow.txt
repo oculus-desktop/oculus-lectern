@@ -1,0 +1,19 @@
+# Crates the licence audit would flag but that were checked by hand. One per line: "<crate> <reason>".
+oculus-craft-ffi Our own shared crate (oculus-desktop/oculus-craft), GPL-3.0-or-later like this app
+symphonia MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-bundle-flac MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-bundle-mp3 MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-codec-aac MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-codec-adpcm MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-codec-alac MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-codec-pcm MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-codec-vorbis MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-core MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-format-caf MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-format-isomp4 MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-format-mkv MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-format-ogg MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-format-riff MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-metadata MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+symphonia-utils-xiph MPL-2.0 is file-level copyleft; DeckCraft's audio decoding (Symphonia) is unmodified, and MPL-2.0 section 3.3 permits combining it with GPL-3.0-or-later
+epaint_default_fonts Bundled default fonts (Ubuntu Light, Hack, Noto Emoji, Emoji Icon Font) that DeckCraft's text layer falls back to: OFL-1.1 and Ubuntu Font Licence data files, distributed unmodified as fonts and not linked as code; their licence texts must ship (see THIRD-PARTY.md)

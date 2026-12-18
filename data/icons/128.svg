@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#f4e4e2"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e5645a"/>
+      <stop offset="1" stop-color="#cf4033"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e5645a"/>
+      <stop offset="1" stop-color="#8f2a22"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-10%" width="140%" height="130%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
+      <feOffset dy="3"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.35"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <!-- paper sheet -->
+  <g filter="url(#shadow)">
+    <path d="M28 10h50l26 26v78a6 6 0 0 1-6 6H28a6 6 0 0 1-6-6V16a6 6 0 0 1 6-6z" fill="url(#paper)"/>
+    <path d="M28.5 10.5h49.3l25.7 25.7v77.8a5.5 5.5 0 0 1-5.5 5.5H28.5a5.5 5.5 0 0 1-5.5-5.5V16a5.5 5.5 0 0 1 5.5-5.5z" fill="none" stroke="#fff" stroke-opacity=".6"/>
+    <path d="M78 10v20a6 6 0 0 0 6 6h20z" fill="#ead0cd"/>
+  </g>
+  <!-- the slide: a 16:9 card with a title bar, text and a round shape -->
+  <rect x="32" y="44" width="64" height="38" rx="3" fill="#fff" stroke="#e0b4af"/>
+  <rect x="37" y="49" width="26" height="6" rx="2.5" fill="url(#red)"/>
+  <rect x="37" y="60" width="34" height="3.5" rx="1.75" fill="#c9b6b3"/>
+  <rect x="37" y="67" width="24" height="3.5" rx="1.75" fill="#c9b6b3"/>
+  <circle cx="84" cy="66" r="8" fill="#f3b9b2"/>
+  <!-- speaker notes -->
+  <g fill="#c9b6b3">
+    <rect x="32" y="90" width="58" height="4" rx="2"/>
+    <rect x="32" y="99" width="40" height="4" rx="2"/>
+  </g>
+  <!-- play badge, overlapping the corner of the sheet -->
+  <g filter="url(#shadow)">
+    <circle cx="98" cy="98" r="17" fill="url(#badge)" stroke="#fff" stroke-width="2"/>
+    <path d="M92 89l15 9-15 9z" fill="#fff"/>
+  </g>
+</svg>

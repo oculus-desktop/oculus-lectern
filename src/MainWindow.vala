@@ -1,0 +1,1494 @@
+/*
+ * Copyright 2026 Oculus Desktop Project
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+// One presentation per window. This is the milestone 0 shell: open a presentation, step through its slides in a
+// sorter and a canvas, zoom. Editing, presenting and saving arrive in later milestones.
+public class Lectern.MainWindow : OculusCraft.DocumentWindow {
+    private Engine.Session session = new Engine.Session ();
+    private SlideView slide_view;
+    private Gtk.ListBox sorter;
+    private Engine.Session.SlideText[] slide_texts = {};
+    private DeckFinder finder;
+    private OculusCraft.FindBar find_bar;
+    private Gtk.TextView notes_view = new Gtk.TextView () { wrap_mode = Gtk.WrapMode.WORD_CHAR, left_margin = 12, right_margin = 12, top_margin = 8, bottom_margin = 8 };
+    private Gtk.Revealer notes_revealer = new Gtk.Revealer ();
+    private Gtk.Stack stack = new Gtk.Stack ();
+    private OculusCraft.StatusBar status_bar = new OculusCraft.StatusBar ();
+    private Gtk.PopoverMenu slide_popover_ref;
+    private bool loading_notes = false;
+    private int notes_index = -1;
+    private uint notes_id = 0;
+    private FormatBar format_bar = new FormatBar ();
+    private Gtk.Label status = new Gtk.Label ("") { halign = Gtk.Align.START, hexpand = true };
+    private Gtk.HeaderBar header = new Gtk.HeaderBar ();
+    private Gtk.Label title_label = new Gtk.Label (_("Lectern"));
+    private bool has_deck = false;
+    private int slide_total = 0;
+    private bool deck_dirty = false;
+    private int64 deck_revision = 0;
+    private string? deck_path = null;
+
+    /** How many slides the open presentation has. */
+    /** The canvas and engine, for tests that drive an edit directly. */
+    public SlideView canvas { get { return slide_view; } }
+    public Engine.Session engine { get { return session; } }
+
+    public int slide_count { get { return slide_total; } }
+
+    /** Selects the slide at `index` in the sorter. */
+    public void select_slide (int index) {
+        var row = sorter.get_row_at_index (index);
+        if (row != null) {
+            sorter.select_row (row);
+        }
+    }
+
+    /** Index of the slide on show, or -1. */
+    public int current_slide {
+        get {
+            var row = sorter.get_selected_row ();
+            return row != null ? row.get_index () : -1;
+        }
+    }
+
+    /** Finds `text` on the slides and in their notes, selecting the next slide that has it. Returns the status shown. */
+    public async string? find_text (string text) {
+        return yield finder.find_match (text, OculusCraft.FindOptions (), true);
+    }
+
+    /** The speaker notes on show. */
+    public string notes_text {
+        owned get { return notes_view.buffer.text; }
+        set { notes_view.buffer.text = value; }
+    }
+
+    public override string app_name { get { return _("Lectern"); } }
+    public override string document_noun { get { return _("presentation"); } }
+    public override bool has_document { get { return has_deck; } }
+    public override bool is_dirty { get { return deck_dirty; } }
+    public override int64 generation { get { return deck_revision; } }
+    public override string? document_path { get { return deck_path; } }
+    public override string[] writable_extensions { owned get { return { "pptx", "deckcraft" }; } }
+    public override string[] writable_names { owned get { return { _("Presentation (.pptx)"), _("Lectern Presentation (.deckcraft)") }; } }
+    public override string unsaved_reason { get { return _("There are unsaved changes in a presentation"); } }
+
+    public override bool is_blank {
+        get {
+            return !has_deck && !opening;
+        }
+    }
+
+    public override void dispose () {
+        if (slide_popover_ref != null) {
+            slide_popover_ref.unparent ();
+            slide_popover_ref = null;
+        }
+        base.dispose ();
+    }
+
+    public MainWindow (Gtk.Application application) {
+        Object (application: application, title: _("Lectern"), default_width: 1100, default_height: 720,
+                recovery: Application.recovery);
+    }
+
+    construct {
+        slide_view = new SlideView (session);
+        slide_view.zoom_changed.connect ((percent) => status_bar.zoom.percent = percent);
+        slide_view.edited.connect (on_edited);
+
+        var open_button = new Gtk.Button.from_icon_name ("document-open") {
+            action_name = "win.open",
+            tooltip_markup = OculusCraft.Application.accel_tooltip ("win.open", _("Open"))
+        };
+        open_button.update_property (Gtk.AccessibleProperty.LABEL, _("Open"), -1);
+        header.pack_start (open_button);
+
+        var save_button = new Gtk.Button.from_icon_name ("document-save") {
+            action_name = "win.save",
+            tooltip_markup = OculusCraft.Application.accel_tooltip ("win.save", _("Save"))
+        };
+        save_button.update_property (Gtk.AccessibleProperty.LABEL, _("Save"), -1);
+        header.pack_start (save_button);
+
+        var history = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        history.add_css_class ("linked");
+        history.append (history_button ("edit-undo", "win.undo", _("Undo")));
+        history.append (history_button ("edit-redo", "win.redo", _("Redo")));
+        header.pack_start (history);
+
+        var recent_menu = new Menu ();
+        var file_menu = new Menu ();
+        file_menu.append (_("Save As…"), "win.save-as");
+        file_menu.append (_("Export as PDF…"), "win.export-pdf");
+        file_menu.append (_("Print…"), "win.print");
+        var menu = new Menu ();
+        menu.append_section (_("Open Recent"), recent_menu);
+        menu.append_section (null, file_menu);
+        var view_menu = new Menu ();
+        view_menu.append (_("Find…"), "win.find");
+        view_menu.append (_("Check Spelling…"), "win.spelling");
+        view_menu.append (_("Thesaurus…"), "win.thesaurus");
+        view_menu.append (_("Speaker Notes"), "win.show-notes");
+        menu.append_section (null, view_menu);
+        var app_menu = new Menu ();
+        app_menu.append (_("Preferences"), "win.preferences");
+        app_menu.append (_("Keyboard Shortcuts"), "win.shortcuts");
+        app_menu.append (_("About Lectern"), "win.about");
+        menu.append_section (null, app_menu);
+        var menu_button = new Gtk.MenuButton () {
+            icon_name = "open-menu",
+            menu_model = menu,
+            primary = true,
+            tooltip_text = _("Main Menu")
+        };
+        menu_button.update_property (Gtk.AccessibleProperty.LABEL, _("Main Menu"), -1);
+        header.pack_end (menu_button);
+        refresh_recent (recent_menu, _("No Recent Presentations"), 8);
+        var new_slide_button = new Gtk.Button.from_icon_name ("lectern-slide-new-symbolic") {
+            action_name = "win.new-slide",
+            tooltip_markup = OculusCraft.Application.accel_tooltip ("win.new-slide", _("New Slide"))
+        };
+        new_slide_button.update_property (Gtk.AccessibleProperty.LABEL, _("New Slide"), -1);
+        header.pack_start (new_slide_button);
+        var layout_button = new Gtk.MenuButton () {
+            icon_name = "pan-down-symbolic",
+            menu_model = layout_new_menu,
+            tooltip_text = _("New Slide with Layout")
+        };
+        layout_button.add_css_class ("flat");
+        layout_button.update_property (Gtk.AccessibleProperty.LABEL, _("New Slide with Layout"), -1);
+        header.pack_start (layout_button);
+
+        var present_button = new Gtk.Button.with_label (_("Present")) {
+            action_name = "win.present",
+            tooltip_markup = OculusCraft.Application.accel_tooltip ("win.present", _("Start the slide show"))
+        };
+        present_button.add_css_class (Granite.CssClass.SUGGESTED);
+        header.pack_end (present_button);
+
+        var insert_menu = new Menu ();
+        insert_menu.append (_("Text Box"), "win.insert::textBox");
+        insert_menu.append (_("Picture…"), "win.insert::picture");
+        insert_menu.append (_("Table"), "win.insert::table");
+        insert_menu.append (_("Link…"), "win.link");
+        insert_menu.append (_("Remove Link"), "win.remove-link");
+        insert_menu.append (_("Diagram…"), "win.diagram");
+        insert_menu.append (_("Edit Diagram…"), "win.edit-diagram");
+        insert_menu.append (_("Decorative Text…"), "win.decorative-text");
+        var chart_menu = new Menu ();
+        chart_menu.append (_("Column Chart"), "win.insert::chart:column");
+        chart_menu.append (_("Bar Chart"), "win.insert::chart:bar");
+        chart_menu.append (_("Line Chart"), "win.insert::chart:line");
+        chart_menu.append (_("Pie Chart"), "win.insert::chart:pie");
+        chart_menu.append (_("Edit Chart Data…"), "win.chart-data");
+        insert_menu.append_section (_("Charts"), chart_menu);
+        var shape_menu = new Menu ();
+        shape_menu.append (_("Rectangle"), "win.insert::rect");
+        shape_menu.append (_("Rounded Rectangle"), "win.insert::roundRect");
+        shape_menu.append (_("Ellipse"), "win.insert::ellipse");
+        shape_menu.append (_("Triangle"), "win.insert::triangle");
+        shape_menu.append (_("Arrow"), "win.insert::rightArrow");
+        insert_menu.append_section (_("Shapes"), shape_menu);
+        var insert_button = new Gtk.MenuButton () {
+            label = _("Insert"),
+            menu_model = insert_menu,
+            tooltip_text = _("Insert a text box, shape or table")
+        };
+        header.pack_start (insert_button);
+        design_popover = new DesignPopover (session);
+        design_popover.applied.connect ((state) => {
+            on_edited (state);
+            slide_view.refresh ();
+            rebuild_sorter.begin (state, sorter.get_selected_row () != null ? sorter.get_selected_row ().get_index () : 0);
+        });
+        transition_popover = new TransitionPopover (session);
+        transition_popover.applied.connect ((state) => {
+            on_edited (state);
+        });
+        transition_button = new Gtk.MenuButton () {
+            label = _("Transition"),
+            popover = transition_popover,
+            sensitive = false,
+            tooltip_text = _("Choose how this slide comes in")
+        };
+        animation_popover = new AnimationPopover (session);
+        animation_popover.applied.connect ((state) => {
+            on_edited (state);
+            slide_view.refresh ();
+        });
+        animation_popover.refused.connect (() => toast (_("Select a shape first")));
+        animation_button = new Gtk.MenuButton () {
+            label = _("Animation"),
+            popover = animation_popover,
+            sensitive = false,
+            tooltip_text = _("Animate the selected shapes")
+        };
+        design_button = new Gtk.MenuButton () {
+            label = _("Design"),
+            popover = design_popover,
+            sensitive = false,
+            tooltip_text = _("Choose a theme and colour variant")
+        };
+        header.pack_start (design_button);
+        header.pack_start (transition_button);
+        header.pack_start (animation_button);
+        shape_popover = new ShapePopover (session);
+        shape_popover.changed.connect ((state) => {
+            on_edited (state);
+            slide_view.refresh ();
+            update_texts.begin ();
+        });
+        shape_popover.refused.connect (() => toast (_("Select a shape first")));
+        shape_button = new Gtk.MenuButton () {
+            label = _("Shape"),
+            popover = shape_popover,
+            sensitive = false,
+            tooltip_text = _("Format the selected shape")
+        };
+        header.pack_start (shape_button);
+        comments_popover = new CommentsPopover (session);
+        comments_popover.changed.connect ((state) => on_edited (state));
+        comments_button = new Gtk.MenuButton () {
+            icon_name = "mail-unread-symbolic",
+            popover = comments_popover,
+            sensitive = false,
+            tooltip_text = _("Comments on this slide")
+        };
+        comments_button.update_property (Gtk.AccessibleProperty.LABEL, _("Comments"), -1);
+        header.pack_end (comments_button);
+        header.title_widget = title_label;
+        set_titlebar (header);
+
+        sorter = new Gtk.ListBox () { selection_mode = Gtk.SelectionMode.SINGLE };
+        sorter.add_css_class ("navigation-sidebar");
+        sorter.update_property (Gtk.AccessibleProperty.LABEL, _("Slides"), -1);
+        var slide_menu = new Menu ();
+        slide_menu.append (_("New Slide"), "win.new-slide");
+        slide_menu.append_submenu (_("Layout"), layout_set_menu);
+        slide_menu.append (_("Duplicate Slide"), "win.duplicate-slide");
+        slide_menu.append (_("Delete Slide"), "win.delete-slide");
+        var order_menu = new Menu ();
+        order_menu.append (_("Move Slide Up"), "win.move-slide-up");
+        order_menu.append (_("Move Slide Down"), "win.move-slide-down");
+        slide_menu.append_section (null, order_menu);
+        var slide_popover = new Gtk.PopoverMenu.from_model (slide_menu) { has_arrow = false, halign = Gtk.Align.START };
+        slide_popover_ref = slide_popover;
+        var right_click = new Gtk.GestureClick () { button = Gdk.BUTTON_SECONDARY };
+        right_click.pressed.connect ((n, x, y) => {
+            var row = sorter.get_row_at_y ((int) y);
+            if (row != null) {
+                sorter.select_row (row);
+            }
+            double px, py;
+            sorter.translate_coordinates (slide_popover.get_parent (), x, y, out px, out py);
+            slide_popover.pointing_to = { (int) px, (int) py, 1, 1 };
+            slide_popover.popup ();
+        });
+        sorter.add_controller (right_click);
+        sorter.row_selected.connect ((row) => {
+            if (row != null && has_deck) {
+                flush_notes ();
+                // Edits go to the engine's current slide, so keep it where the sorter is.
+                session.execute.begin ("slide.go", "{\"index\":%d}".printf (row.get_index ()), (obj, res) => {
+                    on_edited (session.execute.end (res).state);
+                });
+                slide_view.show_slide (row.get_index ());
+                transition_popover.slide_index = row.get_index ();
+                animation_popover.slide_index = row.get_index ();
+                update_status ();
+                show_notes (row.get_index ());
+                finder.follow (row.get_index ());
+            }
+        });
+        var sorter_scroller = new Gtk.ScrolledWindow () {
+            child = sorter,
+            hscrollbar_policy = Gtk.PolicyType.NEVER,
+            width_request = 190
+        };
+        slide_popover_ref.set_parent (sorter_scroller);
+
+        finder = new DeckFinder ((index) => {
+            var row = sorter.get_row_at_index (index);
+            if (row != null) {
+                sorter.select_row (row);
+            }
+        });
+        find_bar = new OculusCraft.FindBar (finder);
+
+        notes_view.update_property (Gtk.AccessibleProperty.LABEL, _("Speaker Notes"), -1);
+        var notes_hint = new Gtk.Label (_("Click to add speaker notes")) {
+            halign = Gtk.Align.START, valign = Gtk.Align.START, margin_start = 14, margin_top = 8, can_target = false
+        };
+        notes_hint.add_css_class (Granite.CssClass.DIM);
+        var notes_overlay = new Gtk.Overlay () { child = notes_view };
+        notes_overlay.add_overlay (notes_hint);
+        notes_view.buffer.changed.connect (() => {
+            notes_hint.visible = notes_view.buffer.get_char_count () == 0;
+            if (!loading_notes) {
+                note_notes_changed ();
+            }
+        });
+        var notes_scroller = new Gtk.ScrolledWindow () { child = notes_overlay, min_content_height = 72, max_content_height = 160, propagate_natural_height = true };
+        notes_scroller.add_css_class (Granite.STYLE_CLASS_VIEW);
+        notes_revealer.child = notes_scroller;
+        var stage = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        slide_view.vexpand = true;
+        format_bar.command.connect ((name, params_json) => run_format.begin (name, params_json));
+        format_bar.done.connect (() => slide_view.grab_focus ());
+        stage.append (format_bar);
+        stage.append (slide_view);
+        stage.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+        stage.append (notes_revealer);
+
+        var editor = new Gtk.Paned (Gtk.Orientation.HORIZONTAL) {
+            start_child = sorter_scroller,
+            end_child = stage,
+            resize_start_child = false,
+            shrink_start_child = false,
+            position = 200
+        };
+
+        status_bar.set_start (status);
+        status_bar.margin_start = 12;
+        status_bar.margin_end = 6;
+
+        var deck_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        editor.vexpand = true;
+        deck_box.append (find_bar);
+        deck_box.append (editor);
+        deck_box.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+        deck_box.append (status_bar);
+
+        var welcome = new Granite.Placeholder (_("Lectern")) {
+            description = _("Open a presentation to look through its slides."),
+            icon = new ThemedIcon ("com.oculusdesktop.lectern")
+        };
+        var open_welcome = welcome.append_button (new ThemedIcon ("document-open"), _("Open"), _("Choose a presentation file"));
+        open_welcome.clicked.connect (() => activate_action ("open", null));
+
+        stack.add_named (welcome, "welcome");
+        stack.add_named (deck_box, "deck");
+        toast_overlay.child = stack;
+        child = toast_overlay;
+
+        add_actions ();
+        OculusCraft.ZoomControl.add_actions (this, slide_view);
+    }
+
+    private void add_actions () {
+        var open = new SimpleAction ("open", null);
+        open.activate.connect (() => on_open.begin ());
+        add_action (open);
+
+        var new_deck = new SimpleAction ("new", null);
+        new_deck.activate.connect (() => start_blank ());
+        add_action (new_deck);
+
+        foreach (var entry in new string[] { "save", "save-as", "export-pdf", "print" }) {
+            var action = new SimpleAction (entry, null);
+            action.set_enabled (false);
+            action.activate.connect (() => {
+                switch (entry) {
+                    case "save": save.begin (); break;
+                    case "save-as": save_as.begin (); break;
+                    case "export-pdf": export_pdf.begin (); break;
+                    default: print_document.begin (); break;
+                }
+            });
+            add_action (action);
+        }
+
+        var preferences = new SimpleAction ("preferences", null);
+        preferences.activate.connect (show_preferences);
+        add_action (preferences);
+
+        var shortcuts = new SimpleAction ("shortcuts", null);
+        shortcuts.activate.connect (show_shortcuts);
+        add_action (shortcuts);
+
+        var about = new SimpleAction ("about", null);
+        about.activate.connect (show_about);
+        add_action (about);
+
+        foreach (var entry in new string[] { "new-slide", "duplicate-slide", "delete-slide", "move-slide-up", "move-slide-down" }) {
+            var action = new SimpleAction (entry, null);
+            action.set_enabled (false);
+            action.activate.connect (() => slide_operation.begin (entry));
+            add_action (action);
+        }
+
+        foreach (var entry in new string[] { "new-slide-layout", "slide-layout" }) {
+            var action = new SimpleAction (entry, VariantType.STRING);
+            action.set_enabled (false);
+            var creates = entry == "new-slide-layout";
+            action.activate.connect ((parameter) => apply_layout.begin (creates, parameter.get_string ()));
+            add_action (action);
+        }
+
+        foreach (var entry in new string[] { "present", "present-current" }) {
+            var action = new SimpleAction (entry, null);
+            action.set_enabled (false);
+            action.activate.connect (() => present_show (entry == "present-current"));
+            add_action (action);
+        }
+
+        var insert = new SimpleAction ("insert", VariantType.STRING);
+        insert.set_enabled (false);
+        insert.activate.connect ((parameter) => insert_object.begin (parameter.get_string ()));
+        add_action (insert);
+
+        var spelling = new SimpleAction ("spelling", null);
+        spelling.set_enabled (false);
+        spelling.activate.connect (() => check_spelling.begin ());
+        add_action (spelling);
+
+        var edit_diagram = new SimpleAction ("edit-diagram", null);
+        edit_diagram.set_enabled (false);
+        edit_diagram.activate.connect (() => show_edit_diagram_dialog.begin ());
+        add_action (edit_diagram);
+
+        var diagram = new SimpleAction ("diagram", null);
+        diagram.set_enabled (false);
+        diagram.activate.connect (show_diagram_dialog);
+        add_action (diagram);
+
+        var decorative = new SimpleAction ("decorative-text", null);
+        decorative.set_enabled (false);
+        decorative.activate.connect (show_decorative_dialog);
+        add_action (decorative);
+
+        var chart_data = new SimpleAction ("chart-data", null);
+        chart_data.set_enabled (false);
+        chart_data.activate.connect (() => edit_chart_data.begin ());
+        add_action (chart_data);
+
+        var thesaurus = new SimpleAction ("thesaurus", null);
+        thesaurus.set_enabled (false);
+        thesaurus.activate.connect (() => look_up.begin ());
+        add_action (thesaurus);
+
+        var remove_link_action = new SimpleAction ("remove-link", null);
+        remove_link_action.set_enabled (false);
+        remove_link_action.activate.connect (() => remove_link.begin ());
+        add_action (remove_link_action);
+
+        var link = new SimpleAction ("link", null);
+        link.set_enabled (false);
+        link.activate.connect (show_link_dialog);
+        add_action (link);
+
+        var undo = new SimpleAction ("undo", null);
+        undo.set_enabled (false);
+        undo.activate.connect (() => run_history.begin ("edit.undo"));
+        add_action (undo);
+
+        var redo = new SimpleAction ("redo", null);
+        redo.set_enabled (false);
+        redo.activate.connect (() => run_history.begin ("edit.redo"));
+        add_action (redo);
+
+        var find = new SimpleAction ("find", null);
+        find.activate.connect (() => find_bar.show_bar (false));
+        add_action (find);
+
+        var notes = new SimpleAction.stateful ("show-notes", null, new Variant.boolean (true));
+        notes.change_state.connect ((value) => {
+            notes.set_state (value);
+            notes_revealer.reveal_child = value.get_boolean ();
+        });
+        add_action (notes);
+
+        var next = new SimpleAction ("next-slide", null);
+        next.activate.connect (() => step (1));
+        add_action (next);
+
+        var previous = new SimpleAction ("previous-slide", null);
+        previous.activate.connect (() => step (-1));
+        add_action (previous);
+    }
+
+    private void step (int delta) {
+        var row = sorter.get_selected_row ();
+        var index = row != null ? row.get_index () : 0;
+        var target = sorter.get_row_at_index (index + delta);
+        if (target != null) {
+            sorter.select_row (target);
+        }
+    }
+
+    public override void start_blank () {
+        start_deck.begin (null);
+    }
+
+    private async void start_deck (string? params_json) {
+        opening = true;
+        var result = yield session.new_deck (params_json);
+        opening = false;
+        if (result.ok) {
+            yield show_deck (result.state);
+        }
+    }
+
+    protected override async void load_document (File file) {
+        var path = file.get_path ();
+        if (path == null) {
+            show_unreachable_error (file.get_basename () ?? "");
+            return;
+        }
+        opening = true;
+        var result = yield session.open (path);
+        opening = false;
+        if (!result.ok) {
+            show_open_error (Path.get_basename (path), result.error ?? "");
+            return;
+        }
+        yield show_deck (result.state);
+    }
+
+    protected override OculusCraft.DocumentWindow new_window () {
+        return new MainWindow (application);
+    }
+
+    protected override async string? engine_save (string path, bool in_place) {
+        var result = in_place ? yield session.execute ("file.save", "{}")
+                              : yield session.execute ("file.saveAs", params_json ("path", path));
+        take_state (result.state);
+        return result.ok ? null : (result.error ?? _("The presentation could not be saved."));
+    }
+
+    // A copy for crash recovery: exported as a Lectern file, leaving the document, its path and its dirty flag alone.
+    protected override async bool engine_snapshot (string path) {
+        var result = yield session.execute ("file.export", params_json ("path", path, "deckcraft"));
+        return result.ok;
+    }
+
+    protected override async string? engine_export_pdf (string path) {
+        var result = yield session.execute ("file.export", params_json ("path", path, "pdf"));
+        return result.ok ? null : (result.error ?? _("The presentation could not be exported."));
+    }
+
+    protected override async void engine_print () throws Error {
+        var temp = OculusCraft.Printing.temp_path ("lectern");
+        var error = yield engine_export_pdf (temp);
+        if (error != null) {
+            throw new IOError.FAILED (error);
+        }
+        yield OculusCraft.Printing.print ("lectern", temp, this, document_name, "presentation");
+    }
+
+    private static string params_json (string key, string value, string? format = null) {
+        var builder = new Json.Builder ();
+        builder.begin_object ().set_member_name (key).add_string_value (value);
+        if (format != null) {
+            builder.set_member_name ("format").add_string_value (format);
+        }
+        builder.end_object ();
+        return Json.to_string (builder.get_root (), false);
+    }
+
+    // Follows the engine's state after a command: the dirty flag, revision and path decide the title and prompts.
+    private void take_state (Json.Object? state) {
+        if (state == null) {
+            return;
+        }
+        deck_dirty = state.has_member ("dirty") && state.get_boolean_member ("dirty");
+        deck_revision = state.has_member ("revision") ? state.get_int_member ("revision") : deck_revision;
+        deck_path = state.has_member ("path") && !state.get_null_member ("path") ? state.get_string_member ("path") : null;
+        if (state.has_member ("title")) {
+            title_label.label = state.get_string_member ("title");
+        }
+        update_title ();
+    }
+
+    private async void show_deck (Json.Object? state) {
+        has_deck = true;
+        design_button.sensitive = true;
+        transition_button.sensitive = true;
+        animation_button.sensitive = true;
+        shape_button.sensitive = true;
+        comments_button.sensitive = true;
+        foreach (var entry in new string[] { "save", "save-as", "export-pdf", "print", "new-slide", "duplicate-slide", "delete-slide", "move-slide-up", "move-slide-down", "insert", "diagram", "edit-diagram", "decorative-text", "chart-data", "link", "remove-link", "spelling", "thesaurus", "new-slide-layout", "slide-layout", "present", "present-current" }) {
+            ((SimpleAction) lookup_action (entry)).set_enabled (true);
+        }
+        slide_total = state != null ? (int) state.get_int_member ("slides") : 0;
+        var title = state != null ? state.get_string_member ("title") : _("Untitled Presentation");
+        deck_dirty = state != null && state.has_member ("dirty") && state.get_boolean_member ("dirty");
+        deck_revision = state != null && state.has_member ("revision") ? state.get_int_member ("revision") : 0;
+        deck_path = state != null && state.has_member ("path") && !state.get_null_member ("path")
+            ? state.get_string_member ("path") : null;
+        loaded (title);
+        title_label.label = title;
+
+        var size = yield session.slide_size ();
+        slide_view.slide_width = size.width;
+        slide_view.slide_height = size.height;
+
+        // One row per slide, each a small picture the engine draws.
+        sorter.remove_all ();
+        for (int i = 0; i < slide_total; i++) {
+            sorter.append (make_row (i, size));
+        }
+        slide_texts = yield session.slide_texts ();
+        finder.set_texts (slide_texts);
+        notes_revealer.reveal_child = true;
+        stack.visible_child_name = "deck";
+        var first = sorter.get_row_at_index (0);
+        if (first != null) {
+            sorter.select_row (first);
+        }
+        slide_view.show_slide (0);
+        update_status ();
+    }
+
+    private static Gtk.Button history_button (string icon, string action, string label) {
+        var button = new Gtk.Button.from_icon_name (icon) {
+            action_name = action,
+            tooltip_markup = OculusCraft.Application.accel_tooltip (action, label)
+        };
+        button.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
+        return button;
+    }
+
+    private Gtk.Widget make_row (int index, Engine.Session.SlideSize size) {
+        var picture = new Gtk.Picture () {
+            content_fit = Gtk.ContentFit.CONTAIN,
+            width_request = 150,
+            height_request = (int) (150 * size.height / size.width),
+            can_shrink = true
+        };
+        picture.add_css_class ("lectern-slide");
+        picture.update_property (Gtk.AccessibleProperty.LABEL, _("Slide %d").printf (index + 1), -1);
+        thumbnail.begin (picture, index);
+
+        var number = new Gtk.Label ("%d".printf (index + 1)) { valign = Gtk.Align.START, width_chars = 2 };
+        number.add_css_class (Granite.CssClass.NUMERIC);
+        number.add_css_class (Granite.CssClass.DIM);
+        var row_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6) { margin_top = 6, margin_bottom = 6, margin_start = 6, margin_end = 6 };
+        row_box.append (number);
+        row_box.append (picture);
+        return row_box;
+    }
+
+    private async void thumbnail (Gtk.Picture picture, int index) {
+        var rendered = yield session.render (index, 150.0 / 960.0 * scale_factor);
+        if (rendered != null) {
+            picture.paintable = rendered.texture;
+        }
+    }
+
+    private void show_notes (int index) {
+        var text = index >= 0 && index < slide_texts.length ? slide_texts[index].notes : "";
+        if (notes_view.has_focus && notes_view.buffer.text == text) {
+            return;
+        }
+        loading_notes = true;
+        notes_view.buffer.text = text;
+        loading_notes = false;
+    }
+
+    // Notes are saved a moment after typing stops, or at once when another slide is chosen.
+    private void note_notes_changed () {
+        var row = sorter.get_selected_row ();
+        if (row == null) {
+            return;
+        }
+        notes_index = row.get_index ();
+        if (notes_id != 0) {
+            Source.remove (notes_id);
+        }
+        notes_id = Timeout.add (600, () => {
+            notes_id = 0;
+            flush_notes ();
+            return Source.REMOVE;
+        });
+    }
+
+    private void flush_notes () {
+        if (notes_index < 0) {
+            return;
+        }
+        if (notes_id != 0) {
+            Source.remove (notes_id);
+            notes_id = 0;
+        }
+        var index = notes_index;
+        notes_index = -1;
+        var text = notes_view.buffer.text;
+        var params = new Json.Builder ();
+        params.begin_object ().set_member_name ("index").add_int_value (index)
+            .set_member_name ("text").add_string_value (text)
+            .set_member_name ("coalesce").add_boolean_value (true).end_object ();
+        var generator = new Json.Generator () { root = params.get_root () };
+        if (index < slide_texts.length) {
+            slide_texts[index].notes = text;
+        }
+        session.execute.begin ("slide.notes", generator.to_data (null), (obj, res) => {
+            on_edited (session.execute.end (res).state);
+        });
+    }
+
+    private void update_status () {
+        var row = sorter.get_selected_row ();
+        var index = row != null ? row.get_index () : 0;
+        status.label = _("Slide %d of %d").printf (index + 1, slide_total);
+    }
+
+    // After a gesture, key or command: follow the dirty flag, Undo and Redo, and redraw what changed.
+    private void on_edited (Json.Object? state) {
+        if (state == null || !state.has_member ("revision")) {
+            return;
+        }
+        var before = deck_revision;
+        take_state (state);
+        refresh_format_bar.begin (state);
+        update_title ();
+        ((SimpleAction) lookup_action ("undo")).set_enabled (state.get_boolean_member ("canUndo"));
+        ((SimpleAction) lookup_action ("redo")).set_enabled (state.get_boolean_member ("canRedo"));
+        if (deck_revision != before) {
+            refresh_current_thumbnail ();
+            refresh_texts.begin ();
+        }
+    }
+
+    /** The Design popover and its button (test access). */
+    public DesignPopover design_popover;
+    /** The transition popover (test access). */
+    public TransitionPopover transition_popover;
+    private Gtk.MenuButton transition_button;
+    /** The animation pane (test access). */
+    public AnimationPopover animation_popover;
+    private Gtk.MenuButton animation_button;
+    private Gtk.MenuButton design_button;
+    /** The shape formatting popover (test access). */
+    public ShapePopover shape_popover;
+    private Gtk.MenuButton shape_button;
+    /** The comments popover (test access). */
+    public CommentsPopover comments_popover;
+    private Gtk.MenuButton comments_button;
+    private Menu layout_new_menu = new Menu ();
+    private Menu layout_set_menu = new Menu ();
+    /** Layout names of the open presentation, one per line (test access). */
+    public string layout_names = "";
+
+    // Fills the layout menus from the presentation's master.
+    private async void load_layouts () {
+        var result = yield session.execute ("document.inspect", "{}");
+        if (!result.ok || result.result == null) {
+            return;
+        }
+        Json.Node? node = null;
+        try {
+            node = Json.from_string (result.result);
+        } catch (Error e) {
+            return;
+        }
+        var root = node.get_object ();
+        if (!root.has_member ("layouts") || root.get_null_member ("layouts")) {
+            return;
+        }
+        var names = new StringBuilder ();
+        root.get_array_member ("layouts").foreach_element ((a, i, e) => {
+            names.append (e.get_object ().get_string_member ("name")).append_c ('\n');
+        });
+        if (names.str == layout_names) {
+            return;
+        }
+        layout_names = names.str;
+        layout_new_menu.remove_all ();
+        layout_set_menu.remove_all ();
+        foreach (var name in layout_names.split ("\n")) {
+            if (name == "") {
+                continue;
+            }
+            var for_new = new MenuItem (name, null);
+            for_new.set_action_and_target_value ("win.new-slide-layout", new Variant.string (name));
+            layout_new_menu.append_item (for_new);
+            var for_set = new MenuItem (name, null);
+            for_set.set_action_and_target_value ("win.slide-layout", new Variant.string (name));
+            layout_set_menu.append_item (for_set);
+        }
+    }
+
+    /** Links the selected text or shape to a web address (`url`) or to slide `slide` (0-based, when `url` is null). */
+    public async bool set_link (string? url, int slide) {
+        var builder = new Json.Builder ();
+        builder.begin_object ();
+        if (url != null) {
+            builder.set_member_name ("url").add_string_value (url);
+        } else {
+            builder.set_member_name ("slide").add_int_value (slide);
+        }
+        builder.end_object ();
+        var generator = new Json.Generator ();
+        generator.root = builder.get_root ();
+        var result = yield session.execute ("insert.hyperlink", generator.to_data (null));
+        if (result.ok) {
+            on_edited (result.state);
+        } else {
+            toast (_("Select some text or a shape to link first."));
+        }
+        return result.ok;
+    }
+
+    /** Removes the click link from the selected shapes; false when nothing selected can have one removed. */
+    public async bool remove_link () {
+        var result = yield session.execute ("shape.action", "{\"action\":\"none\"}");
+        if (result.ok) {
+            on_edited (result.state);
+            slide_view.refresh ();
+        } else {
+            toast (_("Select a shape with a link first."));
+        }
+        return result.ok;
+    }
+
+    /** The open spelling dialog, if any (test access). */
+    public SpellingDialog? spelling_dialog { get; private set; default = null; }
+
+    /** Opens the spelling dialog; false when nothing is misspelled. */
+    public async bool check_spelling () {
+        var dialog = new SpellingDialog (session) { transient_for = this };
+        dialog.changed.connect ((state) => {
+            on_edited (state);
+            slide_view.refresh ();
+        });
+        dialog.visiting.connect ((slide) => {
+            var row = sorter.get_row_at_index (slide);
+            if (row != null && sorter.get_selected_row () != row) {
+                sorter.select_row (row);
+            }
+        });
+        if (!(yield dialog.start ())) {
+            dialog.destroy ();
+            toast (_("No spelling mistakes found"));
+            return false;
+        }
+        spelling_dialog = dialog;
+        dialog.close_request.connect (() => {
+            spelling_dialog = null;
+            return false;
+        });
+        dialog.present ();
+        return true;
+    }
+
+    /** The open thesaurus dialog, if any (test access). */
+    public ThesaurusDialog? thesaurus_dialog { get; private set; default = null; }
+
+    /** Looks up the word at the caret; false when there is nothing to show. */
+    public async bool look_up (string? word = null) {
+        var dialog = new ThesaurusDialog (session) { transient_for = this };
+        dialog.replaced.connect ((state) => {
+            on_edited (state);
+            slide_view.refresh ();
+        });
+        if (!(yield dialog.lookup (word))) {
+            dialog.destroy ();
+            toast (_("Select or place the caret in a word to look it up"));
+            return false;
+        }
+        thesaurus_dialog = dialog;
+        dialog.close_request.connect (() => {
+            thesaurus_dialog = null;
+            return false;
+        });
+        dialog.present ();
+        return true;
+    }
+
+    /** The open chart data dialog, if any (test access). */
+    public ChartDataDialog? chart_dialog { get; private set; default = null; }
+
+    /** Opens the data of the chart on the slide (the selected one, else the first); false when there is none. */
+    public async bool edit_chart_data () {
+        var inspected = yield session.execute ("slide.inspect", "{}");
+        if (!inspected.ok || inspected.result == null) {
+            return false;
+        }
+        Json.Object? chart = null;
+        int64 id = -1;
+        try {
+            var shapes = Json.from_string (inspected.result).get_object ().get_array_member ("shapes");
+            for (int i = 0; i < shapes.get_length (); i++) {
+                var shape = shapes.get_object_element (i);
+                if (shape.has_member ("chart")) {
+                    chart = shape.get_object_member ("chart");
+                    id = shape.get_int_member ("id");
+                    break;
+                }
+            }
+        } catch (Error e) {
+            return false;
+        }
+        if (chart == null) {
+            toast (_("There is no chart on this slide"));
+            return false;
+        }
+        var cats = chart.get_array_member ("categories");
+        var series = chart.get_array_member ("series");
+        string[] categories = {};
+        string[] names = {};
+        var values = new double[cats.get_length (), series.get_length ()];
+        for (int r = 0; r < cats.get_length (); r++) {
+            categories += cats.get_string_element (r);
+        }
+        for (int c = 0; c < series.get_length (); c++) {
+            var s = series.get_object_element (c);
+            names += s.get_string_member ("name");
+            var v = s.get_array_member ("values");
+            for (int r = 0; r < v.get_length () && r < cats.get_length (); r++) {
+                values[r, c] = v.get_double_element (r);
+            }
+        }
+        var title_text = chart.has_member ("title") && !chart.get_null_member ("title") ? chart.get_string_member ("title") : "";
+        var dialog = new ChartDataDialog (categories, names, values, title_text) { transient_for = this };
+        var shape_id = id;
+        dialog.confirmed.connect ((json, type_json, options_json) => apply_chart_data.begin (shape_id, json, type_json, options_json));
+        chart_dialog = dialog;
+        dialog.close_request.connect (() => {
+            chart_dialog = null;
+            return false;
+        });
+        dialog.present ();
+        return true;
+    }
+
+    // Runs a chart command on chart `id`: its parameters get the id added.
+    private async Engine.Session.Result chart_command (string command, int64 id, string params) {
+        return yield session.execute (command, params.substring (0, params.length - 1) + ",\"id\":%lld}".printf (id));
+    }
+
+    /** Sets the data of chart `id` from `chart.data` parameters, then its type and options when given. */
+    public async bool apply_chart_data (int64 id, string params, string? type_json = null, string? options_json = null) {
+        var result = yield chart_command ("chart.data", id, params);
+        if (result.ok && type_json != null) {
+            result = yield chart_command ("chart.type", id, type_json);
+        }
+        if (result.ok && options_json != null) {
+            result = yield chart_command ("chart.options", id, options_json);
+        }
+        if (result.ok) {
+            on_edited (result.state);
+            slide_view.refresh ();
+        }
+        return result.ok;
+    }
+
+    private static string quote_json (string text) {
+        return Json.to_string (new Json.Node.alloc ().init_string (text), false);
+    }
+
+    /** Inserts a diagram (`list`, `process`, `cycle`, `hierarchy`, `pyramid` or `matrix`) from `items`; a leading tab makes a sub-point. */
+    public async bool insert_diagram (string kind, string[] items) {
+        var list = new StringBuilder ("[");
+        for (int i = 0; i < items.length; i++) {
+            list.append (i > 0 ? "," : "").append (quote_json (items[i]));
+        }
+        list.append ("]");
+        var result = yield session.execute ("insert.smartArt", "{\"kind\":\"%s\",\"items\":%s}".printf (kind, list.str));
+        if (result.ok) {
+            on_edited (result.state);
+            slide_view.refresh ();
+        }
+        return result.ok;
+    }
+
+    private void show_diagram_dialog () {
+        string[] kinds = { "list", "process", "cycle", "hierarchy", "pyramid", "matrix" };
+        var kind = new Gtk.DropDown.from_strings ({ _("List"), _("Process"), _("Cycle"), _("Hierarchy"), _("Pyramid"), _("Matrix") });
+        var text = new Gtk.TextView () { accepts_tab = true, top_margin = 6, bottom_margin = 6, left_margin = 6, right_margin = 6 };
+        text.buffer.text = _("First\nSecond\nThird");
+        text.update_property (Gtk.AccessibleProperty.LABEL, _("Items, one per line"), -1);
+        var scroller = new Gtk.ScrolledWindow () { child = text, min_content_height = 140 };
+        scroller.add_css_class ("card");
+        var form = new OculusCraft.Form ();
+        form.row (_("Layout"), kind);
+        form.row (_("Items"), scroller);
+        var hint = new Gtk.Label (_("One item per line. Start a line with a tab for a sub-point.")) { xalign = 0, wrap = true };
+        hint.add_css_class (Granite.CssClass.DIM);
+        form.option (hint);
+        var panel = new OculusCraft.Panel (_("Insert Diagram"), form, 420, _("Insert"));
+        panel.applied.connect (() => {
+            string[] items = {};
+            foreach (var line in text.buffer.text.split ("\n")) {
+                if (line.strip () != "") {
+                    items += line;
+                }
+            }
+            insert_diagram.begin (kinds[kind.selected], items);
+        });
+        panel.show_over (this);
+    }
+
+    /** The selected diagram's outline, one line per node with a tab per level; null when no diagram is selected. */
+    public async string[]? diagram_outline () {
+        var result = yield session.execute ("smartArt.nodes", "{}");
+        if (!result.ok || result.result == null) {
+            return null;
+        }
+        string[] lines = {};
+        try {
+            var nodes = Json.from_string (result.result).get_object ().get_array_member ("nodes");
+            for (int i = 0; i < nodes.get_length (); i++) {
+                var node = nodes.get_object_element (i);
+                var line = new StringBuilder ();
+                for (int l = 0; l < node.get_int_member ("level"); l++) {
+                    line.append_c ('\t');
+                }
+                lines += line.str + node.get_string_member ("text");
+            }
+        } catch (Error e) {
+            return null;
+        }
+        return lines;
+    }
+
+    /** Replaces the selected diagram's nodes with `lines` (a leading tab per level) and, when `kind` is given, its layout. */
+    public async bool apply_diagram (string[] lines, string? kind, string? style = null, string? colors = null) {
+        var list = new Json.Builder ();
+        list.begin_object ();
+        list.set_member_name ("lines").begin_array ();
+        foreach (var line in lines) {
+            list.add_string_value (line);
+        }
+        list.end_array ().end_object ();
+        var generator = new Json.Generator ();
+        generator.root = list.get_root ();
+        var result = yield session.execute ("smartArt.setNodes", generator.to_data (null));
+        if (result.ok && kind != null) {
+            result = yield session.execute ("smartArt.layout", "{\"kind\":\"%s\"}".printf (kind));
+        }
+        if (result.ok && style != null) {
+            result = yield session.execute ("smartArt.style", "{\"style\":\"%s\"}".printf (style));
+        }
+        if (result.ok && colors != null) {
+            result = yield session.execute ("smartArt.colors", "{\"colors\":\"%s\"}".printf (colors));
+        }
+        if (result.ok) {
+            on_edited (result.state);
+            slide_view.refresh ();
+        }
+        return result.ok;
+    }
+
+    private async void show_edit_diagram_dialog () {
+        var outline = yield diagram_outline ();
+        if (outline == null) {
+            toast (_("Select a diagram first"));
+            return;
+        }
+        string[] kinds = { "list", "process", "cycle", "hierarchy", "pyramid", "matrix" };
+        var kind = new Gtk.DropDown.from_strings ({ _("Keep current"), _("List"), _("Process"), _("Cycle"), _("Hierarchy"), _("Pyramid"), _("Matrix") });
+        string[] styles = { "flat", "subtle", "intense", "outline", "polished", "inset", "cartoon" };
+        var style = new Gtk.DropDown.from_strings ({ _("Keep current"), _("Flat"), _("Subtle"), _("Intense"), _("Outline"), _("Polished"), _("Inset"), _("Cartoon") });
+        string[] palettes = { "colorful", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6" };
+        var colors = new Gtk.DropDown.from_strings ({ _("Keep current"), _("Colourful"), _("Accent 1"), _("Accent 2"), _("Accent 3"), _("Accent 4"), _("Accent 5"), _("Accent 6") });
+        var text = new Gtk.TextView () { accepts_tab = true, top_margin = 6, bottom_margin = 6, left_margin = 6, right_margin = 6 };
+        text.buffer.text = string.joinv ("\n", outline);
+        text.update_property (Gtk.AccessibleProperty.LABEL, _("Items, one per line"), -1);
+        var scroller = new Gtk.ScrolledWindow () { child = text, min_content_height = 160 };
+        scroller.add_css_class ("card");
+        var form = new OculusCraft.Form ();
+        form.row (_("Layout"), kind);
+        form.row (_("Style"), style);
+        form.row (_("Colours"), colors);
+        form.row (_("Items"), scroller);
+        var hint = new Gtk.Label (_("One item per line. Start a line with a tab for a sub-point.")) { xalign = 0, wrap = true };
+        hint.add_css_class (Granite.CssClass.DIM);
+        form.option (hint);
+        var panel = new OculusCraft.Panel (_("Edit Diagram"), form, 420, _("Apply"));
+        panel.applied.connect (() => {
+            string[] items = {};
+            foreach (var line in text.buffer.text.split ("\n")) {
+                if (line.strip () != "") {
+                    items += line;
+                }
+            }
+            apply_diagram.begin (items, kind.selected == 0 ? null : kinds[kind.selected - 1],
+                                 style.selected == 0 ? null : styles[style.selected - 1],
+                                 colors.selected == 0 ? null : palettes[colors.selected - 1]);
+        });
+        panel.show_over (this);
+    }
+
+    /** Inserts decorative text in WordArt style `style`. */
+    public async bool insert_decorative_text (string text, int style) {
+        var result = yield session.execute ("insert.wordArt", "{\"text\":%s,\"style\":%d}".printf (quote_json (text), style));
+        if (result.ok) {
+            on_edited (result.state);
+            slide_view.refresh ();
+        }
+        return result.ok;
+    }
+
+    private void show_decorative_dialog () {
+        var text = new Gtk.Entry () { text = _("Your text here"), activates_default = true };
+        var style = new Gtk.SpinButton.with_range (0, 11, 1);
+        var form = new OculusCraft.Form ();
+        form.row (_("Text"), text);
+        form.row (_("Style"), style);
+        var panel = new OculusCraft.Panel (_("Decorative Text"), form, 380, _("Insert"));
+        panel.applied.connect (() => {
+            if (text.text.strip () != "") {
+                insert_decorative_text.begin (text.text, (int) style.value);
+            }
+        });
+        panel.show_over (this);
+    }
+
+    private void show_preferences () {
+        var presenter_switch = new Gtk.Switch ();
+        Application.settings.bind ("presenter-view", presenter_switch, "active", SettingsBindFlags.DEFAULT);
+        var pen = new Gtk.ColorDialogButton (new Gtk.ColorDialog () { title = _("Pen Colour"), with_alpha = false });
+        var rgba = Gdk.RGBA ();
+        if (rgba.parse (Application.settings.get_string ("pen-color"))) {
+            pen.rgba = rgba;
+        }
+        pen.notify["rgba"].connect (() => {
+            Gdk.RGBA c;
+            pen.get ("rgba", out c);
+            Application.settings.set_string ("pen-color", "#%02x%02x%02x".printf ((int) (c.red * 255 + 0.5), (int) (c.green * 255 + 0.5), (int) (c.blue * 255 + 0.5)));
+        });
+        pen.update_property (Gtk.AccessibleProperty.LABEL, _("Pen colour"), -1);
+        presenter_switch.update_property (Gtk.AccessibleProperty.LABEL, _("Show the presenter view on this screen"), -1);
+        var form = new OculusCraft.Form ();
+        form.section (_("Slide Show"));
+        form.row (_("Show presenter view on this screen:"), presenter_switch);
+        form.row (_("Pen colour:"), pen);
+        new OculusCraft.Panel (_("Preferences"), form).show_over (this);
+    }
+
+    private void show_link_dialog () {
+        var kind = new Gtk.DropDown.from_strings ({ _("Web address"), _("Slide in this presentation") });
+        var address = new Gtk.Entry () { placeholder_text = "https://", activates_default = true };
+        var number = new Gtk.SpinButton.with_range (1, slide_total, 1);
+        var form = new OculusCraft.Form ();
+        form.row (_("Link to"), kind);
+        form.row (_("Address"), address);
+        form.row (_("Slide"), number);
+        number.sensitive = false;
+        kind.notify["selected"].connect (() => {
+            address.sensitive = kind.selected == 0;
+            number.sensitive = kind.selected == 1;
+        });
+        var panel = new OculusCraft.Panel (_("Link"), form, 380, _("Apply"));
+        panel.applied.connect (() => {
+            if (kind.selected == 0) {
+                var text = address.text.strip ();
+                if (text != "") {
+                    set_link.begin (text, 0);
+                }
+            } else {
+                set_link.begin (null, (int) number.value - 1);
+            }
+        });
+        panel.show_over (this);
+    }
+
+    // New slide with a given layout, or a new layout for the selected slide.
+    private async void apply_layout (bool create, string layout) {
+        var row = sorter.get_selected_row ();
+        var index = row != null ? row.get_index () : 0;
+        var params = new Json.Builder ();
+        params.begin_object ();
+        params.set_member_name ("layout").add_string_value (layout);
+        if (create) {
+            params.set_member_name ("at").add_int_value (index + 1);
+        } else {
+            params.set_member_name ("index").add_int_value (index);
+        }
+        params.end_object ();
+        var gen = new Json.Generator ();
+        gen.root = params.get_root ();
+        var result = yield session.execute (create ? "slide.new" : "slide.layout", gen.to_data (null));
+        if (!result.ok) {
+            return;
+        }
+        on_edited (result.state);
+        yield rebuild_sorter (result.state, create ? index + 1 : index);
+    }
+
+    // New, duplicate, delete and reorder the selected slide, then rebuild the sorter around the result.
+    private async void slide_operation (string name) {
+        var row = sorter.get_selected_row ();
+        var index = row != null ? row.get_index () : 0;
+        var select = index;
+        Engine.Session.Result result;
+        switch (name) {
+            case "new-slide":
+                result = yield session.execute ("slide.new", "{\"at\":%d}".printf (index + 1));
+                select = index + 1;
+                break;
+            case "duplicate-slide":
+                result = yield session.execute ("slide.duplicate", "{\"index\":%d}".printf (index));
+                select = index + 1;
+                break;
+            case "delete-slide":
+                if (slide_total <= 1) {
+                    return;
+                }
+                result = yield session.execute ("slide.delete", "{\"index\":%d}".printf (index));
+                select = int.min (index, slide_total - 2);
+                break;
+            case "move-slide-up":
+                if (index == 0) {
+                    return;
+                }
+                result = yield session.execute ("slide.move", "{\"from\":%d,\"to\":%d}".printf (index, index - 1));
+                select = index - 1;
+                break;
+            default:
+                if (index >= slide_total - 1) {
+                    return;
+                }
+                result = yield session.execute ("slide.move", "{\"from\":%d,\"to\":%d}".printf (index, index + 1));
+                select = index + 1;
+                break;
+        }
+        if (!result.ok) {
+            return;
+        }
+        on_edited (result.state);
+        yield rebuild_sorter (result.state, select);
+    }
+
+    private async void rebuild_sorter (Json.Object? state, int select) {
+        slide_total = state != null ? (int) state.get_int_member ("slides") : slide_total;
+        var size = yield session.slide_size ();
+        sorter.remove_all ();
+        for (int i = 0; i < slide_total; i++) {
+            sorter.append (make_row (i, size));
+        }
+        var target = sorter.get_row_at_index (int.min (select, slide_total - 1));
+        if (target != null) {
+            sorter.select_row (target);
+        }
+        slide_view.refresh ();
+        yield load_layouts ();
+        yield update_texts ();
+        update_status ();
+    }
+
+    /** The running slide show, if any. */
+    public SlideShow? show { get; private set; default = null; }
+
+    // Starts the slide show from the first slide, or from the one selected. Edits are saved to the engine first.
+    private void present_show (bool from_current) {
+        if (show != null || !has_deck || slide_total == 0) {
+            return;
+        }
+        flush_notes ();
+        var row = sorter.get_selected_row ();
+        var start = from_current && row != null ? row.get_index () : 0;
+        show = new SlideShow (application, session, slide_total, start, slide_view.slide_width, slide_view.slide_height);
+        show.ended.connect ((last) => {
+            show = null;
+            if (presenter != null) {
+                var closing = presenter;
+                presenter = null;
+                closing.close ();
+            }
+            var target = sorter.get_row_at_index (last);
+            if (target != null) {
+                sorter.select_row (target);
+            }
+            present ();
+        });
+        // With two screens the audience sees the show on the other one and this screen keeps the presenter view.
+        var display = get_display ();
+        var here = display.get_monitor_at_surface (get_surface ());
+        Gdk.Monitor? audience = null;
+        var monitors = display.get_monitors ();
+        for (uint i = 0; i < monitors.get_n_items () && audience == null; i++) {
+            var monitor = (Gdk.Monitor) monitors.get_item (i);
+            if (monitor != here) {
+                audience = monitor;
+            }
+        }
+        if (audience != null && Application.settings.get_boolean ("presenter-view")) {
+            open_presenter.begin (here);
+        }
+        show.start (audience ?? here);
+    }
+
+    /** The presenter view, while the show runs with one. */
+    public PresenterView? presenter { get; private set; default = null; }
+
+    /** Opens the presenter view for the running show, on `monitor` when given. */
+    public async void open_presenter (Gdk.Monitor? monitor = null) {
+        if (show == null || presenter != null) {
+            return;
+        }
+        var texts = yield session.slide_texts ();
+        string[] notes = {};
+        foreach (var text in texts) {
+            notes += text.notes;
+        }
+        if (show == null) {
+            return;
+        }
+        presenter = new PresenterView (show, notes);
+        presenter.application = application;
+        if (monitor != null) {
+            presenter.fullscreen_on_monitor (monitor);
+        }
+        presenter.present ();
+    }
+
+    // Puts a new object in the middle of the slide; the engine selects it, so it can be dragged or typed into.
+    private async void insert_object (string kind) {
+        if (kind == "picture") {
+            var file = yield choose_open_file (_("Insert Picture"), _("Pictures"), { "png", "jpg", "jpeg", "gif", "bmp", "webp", "svg" });
+            var path = file != null ? file.get_path () : null;
+            if (path == null) {
+                return;
+            }
+            var result = yield session.execute ("insert.picture", Json.to_string (picture_params (path), false));
+            on_edited (result.state);
+            slide_view.refresh ();
+            slide_view.grab_focus ();
+            return;
+        }
+        var size = yield session.slide_size ();
+        var big = kind == "table" || kind.has_prefix ("chart:");
+        var w = big ? 480.0 : 240.0;
+        var h = kind == "table" ? 160.0 : big ? 270.0 : 120.0;
+        var rect = "[%s,%s,%s,%s]".printf (num ((size.width - w) / 2), num ((size.height - h) / 2), num (w), num (h));
+        Engine.Session.Result result;
+        switch (kind) {
+            case "textBox":
+                result = yield session.execute ("insert.textBox", "{\"rect\":%s}".printf (rect));
+                break;
+            case "chart:column":
+            case "chart:bar":
+            case "chart:line":
+            case "chart:pie":
+                result = yield session.execute ("insert.chart", "{\"type\":\"%s\",\"rect\":%s}".printf (kind.substring (6), rect));
+                break;
+            case "table":
+                result = yield session.execute ("insert.table", "{\"rows\":3,\"cols\":3,\"rect\":%s}".printf (rect));
+                break;
+            default:
+                result = yield session.execute ("shape.insert", "{\"preset\":\"%s\",\"rect\":%s}".printf (kind, rect));
+                break;
+        }
+        on_edited (result.state);
+        slide_view.refresh ();
+        slide_view.grab_focus ();
+    }
+
+    private static Json.Node picture_params (string path) {
+        var builder = new Json.Builder ();
+        builder.begin_object ().set_member_name ("path").add_string_value (path).end_object ();
+        return builder.get_root ();
+    }
+
+    private static string num (double value) {
+        var buffer = new char[40];
+        return value.to_str (buffer);
+    }
+
+    private async void run_format (string command, string? params_json) {
+        var result = yield session.execute (command, params_json);
+        on_edited (result.state);
+        slide_view.refresh ();
+    }
+
+    // The format bar shows the formatting at the selection, and is off when nothing selected can be formatted.
+    private async void refresh_format_bar (Json.Object? state) {
+        var selected = state != null && state.has_member ("selectedShapes") && state.get_array_member ("selectedShapes").get_length () > 0;
+        var editing = state != null && state.has_member ("editingText") && state.get_boolean_member ("editingText");
+        if (!selected && !editing) {
+            format_bar.show_state (null);
+            return;
+        }
+        var result = yield session.execute ("format.state");
+        format_bar.show_state (result.ok && result.result != null ? parse_object (result.result) : null);
+    }
+
+    private static Json.Object? parse_object (string text) {
+        var node = OculusCraft.EngineSession.parse (text);
+        return node != null && node.get_node_type () == Json.NodeType.OBJECT ? node.get_object () : null;
+    }
+
+    private async void run_history (string command) {
+        var result = yield session.execute (command);
+        on_edited (result.state);
+        slide_view.refresh ();
+    }
+
+    private void refresh_current_thumbnail () {
+        var row = sorter.get_selected_row ();
+        if (row != null && row.child is Gtk.Box) {
+            var picture = ((Gtk.Box) row.child).get_last_child () as Gtk.Picture;
+            if (picture != null) {
+                thumbnail.begin (picture, row.get_index ());
+            }
+        }
+    }
+
+    // Slide text (for Find and the notes pane) follows the edits, once they pause.
+    private uint texts_id = 0;
+    private async void refresh_texts () {
+        if (texts_id != 0) {
+            Source.remove (texts_id);
+        }
+        texts_id = Timeout.add (400, () => {
+            texts_id = 0;
+            update_texts.begin ();
+            return Source.REMOVE;
+        });
+    }
+
+    private async void update_texts () {
+        slide_texts = yield session.slide_texts ();
+        finder.set_texts (slide_texts);
+        var row = sorter.get_selected_row ();
+        show_notes (row != null ? row.get_index () : 0);
+    }
+
+    private void show_shortcuts () {
+        var grid = new OculusCraft.Form ();
+        grid.section (_("Presentations"));
+        grid.shortcut (_("Open…"), "win.open", null);
+        grid.shortcut (_("Save"), "win.save", null);
+        grid.shortcut (_("Save As…"), "win.save-as", null);
+        grid.shortcut (_("Print…"), "win.print", null);
+        grid.shortcut (_("Quit"), "app.quit", null);
+        grid.section (_("Slide Show"));
+        grid.shortcut (_("Start from the First Slide"), "win.present", null);
+        grid.shortcut (_("Start from this Slide"), "win.present-current", null);
+        grid.section (_("Slides"));
+        grid.shortcut (_("New Slide"), "win.new-slide", null);
+        grid.shortcut (_("Preferences"), "win.preferences", null);
+        grid.shortcut (_("Duplicate Slide"), "win.duplicate-slide", null);
+        grid.shortcut (_("Delete Slide"), "win.delete-slide", null);
+        grid.section (_("Editing"));
+        grid.shortcut (_("Undo"), "win.undo", null);
+        grid.shortcut (_("Redo"), "win.redo", null);
+        grid.section (_("Find and View"));
+        grid.shortcut (_("Find…"), "win.find", null);
+        grid.shortcut (_("Zoom In"), "win.zoom-in", null);
+        grid.shortcut (_("Zoom Out"), "win.zoom-out", null);
+        grid.shortcut (_("Reset Zoom"), "win.zoom-reset", null);
+        grid.section (_("General"));
+        grid.shortcut (_("Keyboard Shortcuts"), "win.shortcuts", null);
+        show_shortcuts_panel (grid);
+    }
+
+    private void show_about () {
+        show_about_dialog ("com.oculusdesktop.lectern", VERSION,
+            _("Present and view slide decks. Lectern is not affiliated with or endorsed by Microsoft."),
+            _("Presentation engine"), { "DeckCraft https://github.com/storytold/deckcraft" });
+    }
+
+    private async void on_open () {
+        var file = yield choose_open_file (_("Open Presentation"), _("Presentations"),
+                                           { "pptx", "potx", "ppsx", "ppt", "deckcraft" });
+        if (file != null) {
+            open_file (file);
+        }
+    }
+}

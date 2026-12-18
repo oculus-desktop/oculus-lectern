@@ -1,0 +1,36 @@
+[package]
+name = "lectern-engine"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "C-ABI bridge between the Lectern GTK4 UI and the DeckCraft presentation engine"
+
+[lib]
+name = "lectern_engine"
+crate-type = ["cdylib", "rlib"]
+
+# DeckCraft (MIT OR Apache-2.0). Pinned to an exact commit: it moves fast. Bump deliberately, rebuild and
+# re-run `cargo test`. Notices live in THIRD-PARTY.md. Engine changes belong in our downstream copy
+# (oculus-desktop/deckcraft); until that repository is published this names upstream.
+[dependencies]
+oculus-craft-ffi = { path = "../subprojects/oculus-craft/rust" }
+deckcraft-engine = { git = "https://github.com/oculus-desktop/deckcraft", rev = "06a698e8c9b333757ca7f4b82659a26e069308f9" }
+deckcraft-render = { git = "https://github.com/oculus-desktop/deckcraft", rev = "06a698e8c9b333757ca7f4b82659a26e069308f9" }
+deckcraft-anim = { git = "https://github.com/oculus-desktop/deckcraft", rev = "06a698e8c9b333757ca7f4b82659a26e069308f9" }
+deckcraft-geom = { git = "https://github.com/oculus-desktop/deckcraft", rev = "06a698e8c9b333757ca7f4b82659a26e069308f9" }
+deckcraft-model = { git = "https://github.com/oculus-desktop/deckcraft", rev = "06a698e8c9b333757ca7f4b82659a26e069308f9" }
+serde_json = "1"
+
+[profile.release]
+lto = "thin"
+opt-level = 3
+# Unwind (not abort): every FFI entry point wraps the engine in catch_unwind so a malformed
+# presentation reports an error instead of killing the app.
+panic = "unwind"
+
+# Cargo does not carry a dependency's [patch] over to dependents, so DeckCraft's patch for the PDF writer
+# must be repeated here, at the craft-libs rev its workspace pins. The egui/winit patches only affect its UI
+# crates, which Lectern does not build.
+[patch.crates-io]
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "c7f3ca30aba60683533097983e3a3a18eace6348", version = "=0.8.2" }

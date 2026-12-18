@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=com.oculusdesktop.lectern
+Exec=@bindir@/com.oculusdesktop.lectern --gapplication-service
