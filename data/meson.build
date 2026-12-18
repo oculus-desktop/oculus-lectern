@@ -14,7 +14,8 @@ install_data(
 
 # Icons the elementary icon theme lacks (symbolic, 16px).
 foreach icon : ['lectern-slide-new-symbolic', 'lectern-slide-notes-symbolic', 'lectern-presenter-view-symbolic',
-                'lectern-slide-sorter-symbolic', 'lectern-slide-transition-symbolic', 'lectern-laser-pointer-symbolic']
+                'lectern-slide-sorter-symbolic', 'lectern-slide-transition-symbolic', 'lectern-laser-pointer-symbolic',
+                'lectern-align-middle-symbolic']
     install_data(
         'icons/hicolor/scalable/actions/@0@.svg'.format(icon),
         install_dir: join_paths(get_option('datadir'), 'icons', 'hicolor', 'scalable', 'actions')

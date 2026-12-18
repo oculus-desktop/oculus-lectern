@@ -50,6 +50,11 @@ private async double[] first_box (Lectern.MainWindow window) {
     return { box.get_double_element (0), box.get_double_element (1), box.get_double_element (2), box.get_double_element (3) };
 }
 
+private async uint count_shapes (Lectern.MainWindow window) {
+    var info = yield window.engine.execute ("slide.inspect", "{\"index\":0}");
+    return Json.from_string (info.result).get_object ().get_array_member ("shapes").get_length ();
+}
+
 private async Spot find_shape_point (Lectern.MainWindow window) {
     var info = yield window.engine.execute ("slide.inspect", "{\"index\":0}");
     var spot = Spot () { x = 480, y = 270 };
@@ -321,6 +326,30 @@ private async void drive (Lectern.Application app) {
         var filled = Json.from_string ((yield other.engine.execute ("slide.inspect", "{\"index\":1}")).result).get_object ();
         assert (filled.get_array_member ("shapes").get_length () == shapes.get_length ());
         other.force_close ();
+        yield settle (300);
+    }
+
+    // Keyboard and clipboard: Ctrl+Tab leaves the slide, copy and paste duplicate a shape, and a slide moves.
+    {
+        var keys = new Lectern.MainWindow (window.application);
+        keys.present ();
+        keys.on_new (null);
+        yield settle (1200);
+        keys.canvas.grab_focus ();
+        keys.canvas.leave (false);
+        assert (keys.focus_widget != null && keys.focus_widget != keys.canvas);
+        assert ((yield keys.engine.execute ("shape.insert", "{\"preset\":\"rect\",\"rect\":[100,300,200,100]}")).ok);
+        var before = (yield count_shapes (keys));
+        keys.canvas.grab_focus ();
+        yield keys.canvas.copy (false);
+        yield settle (300);
+        yield keys.canvas.paste ();
+        assert ((yield count_shapes (keys)) == before + 1);
+        assert ((yield keys.engine.execute ("slide.new", "{\"layout\":\"Title Only\"}")).ok);
+        yield keys.move_slide (1, 0);
+        var first = Json.from_string ((yield keys.engine.execute ("slide.inspect", "{\"index\":0}")).result).get_object ();
+        assert (first.get_string_member_with_default ("layout", "") != "Title Slide");
+        keys.force_close ();
         yield settle (300);
     }
 

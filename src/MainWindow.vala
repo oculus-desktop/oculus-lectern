@@ -140,6 +140,11 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         menu.append_section (_("Open Recent"), recent_menu);
         menu.append_section (null, file_menu);
         var view_menu = new Menu ();
+        var edit_menu = new Menu ();
+        edit_menu.append (_("Cut"), "win.cut");
+        edit_menu.append (_("Copy"), "win.copy");
+        edit_menu.append (_("Paste"), "win.paste");
+        menu.append_section (null, edit_menu);
         view_menu.append (_("Find…"), "win.find");
         view_menu.append (_("Check Spelling…"), "win.spelling");
         view_menu.append (_("Thesaurus…"), "win.thesaurus");
@@ -209,7 +214,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         shape_menu.append (_("Arrow"), "win.insert::rightArrow");
         insert_menu.append_section (_("Shapes"), shape_menu);
         var insert_button = new Gtk.MenuButton () {
-            label = _("Insert"),
+            child = new Gtk.Label (_("Insert")),
             menu_model = insert_menu,
             tooltip_text = _("Insert a text box, shape or table")
         };
@@ -225,7 +230,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             on_edited (state);
         });
         transition_button = new Gtk.MenuButton () {
-            label = _("Transition"),
+            child = new Gtk.Label (_("Transition")),
             popover = transition_popover,
             sensitive = false,
             tooltip_text = _("Choose how this slide comes in")
@@ -237,13 +242,13 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         });
         animation_popover.refused.connect (() => toast (_("Select a shape first")));
         animation_button = new Gtk.MenuButton () {
-            label = _("Animation"),
+            child = new Gtk.Label (_("Animation")),
             popover = animation_popover,
             sensitive = false,
             tooltip_text = _("Animate the selected shapes")
         };
         design_button = new Gtk.MenuButton () {
-            label = _("Design"),
+            child = new Gtk.Label (_("Design")),
             popover = design_popover,
             sensitive = false,
             tooltip_text = _("Choose a theme and colour variant")
@@ -259,7 +264,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         });
         shape_popover.refused.connect (() => toast (_("Select a shape first")));
         shape_button = new Gtk.MenuButton () {
-            label = _("Shape"),
+            child = new Gtk.Label (_("Shape")),
             popover = shape_popover,
             sensitive = false,
             tooltip_text = _("Format the selected shape")
@@ -304,6 +309,14 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             slide_popover.popup ();
         });
         sorter.add_controller (right_click);
+        OculusCraft.Style.add_context_menu_keys (sorter, () => {
+            var row = sorter.get_selected_row ();
+            Graphene.Rect bounds;
+            if (row != null && row.compute_bounds (slide_popover.get_parent (), out bounds)) {
+                slide_popover.pointing_to = { (int) bounds.get_x (), (int) bounds.get_y (), (int) bounds.get_width (), (int) bounds.get_height () };
+                slide_popover.popup ();
+            }
+        });
         sorter.row_selected.connect ((row) => {
             if (row != null && has_deck) {
                 flush_notes ();
@@ -444,6 +457,19 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             action.activate.connect (() => slide_operation.begin (entry));
             add_action (action);
         }
+
+        var cut = new SimpleAction ("cut", null);
+        cut.activate.connect (() => slide_view.copy.begin (true));
+        add_action (cut);
+        var copy = new SimpleAction ("copy", null);
+        copy.activate.connect (() => slide_view.copy.begin (false));
+        add_action (copy);
+        var paste = new SimpleAction ("paste", null);
+        paste.activate.connect (() => slide_view.paste.begin ());
+        add_action (paste);
+        var select_all = new SimpleAction ("select-all", null);
+        select_all.activate.connect (() => run_format.begin ("edit.selectAll", "{}"));
+        add_action (select_all);
 
         var change_layout = new SimpleAction ("change-layout", null);
         change_layout.set_enabled (false);
@@ -762,7 +788,39 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         var row_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6) { margin_top = 6, margin_bottom = 6, margin_start = 6, margin_end = 6 };
         row_box.append (number);
         row_box.append (picture);
+        add_reordering (row_box, index);
         return row_box;
+    }
+
+    // A slide dragged onto another takes its place (Move Up and Move Down do the same without a pointer).
+    private void add_reordering (Gtk.Widget row, int index) {
+        var source = new Gtk.DragSource () { actions = Gdk.DragAction.MOVE };
+        source.prepare.connect ((x, y) => {
+            var value = Value (typeof (int));
+            value.set_int (index);
+            return new Gdk.ContentProvider.for_value (value);
+        });
+        source.drag_begin.connect ((drag) => source.set_icon (new Gtk.WidgetPaintable (row), 0, 0));
+        row.add_controller (source);
+        var target = new Gtk.DropTarget (typeof (int), Gdk.DragAction.MOVE);
+        target.drop.connect ((value, x, y) => {
+            move_slide.begin (value.get_int (), index);
+            return true;
+        });
+        row.add_controller (target);
+    }
+
+    /** Moves the slide at `from` to position `to`. */
+    public async void move_slide (int from, int to) {
+        if (from == to) {
+            return;
+        }
+        var result = yield session.execute ("slide.move", "{\"from\":%d,\"to\":%d}".printf (from, to));
+        if (result.ok) {
+            take_state (result.state);
+            yield rebuild_sorter (result.state, to);
+            update_title ();
+        }
     }
 
     private async void thumbnail (Gtk.Picture picture, int index) {
@@ -1666,6 +1724,14 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         grid.shortcut (_("Preferences"), "win.preferences", null);
         grid.shortcut (_("Duplicate Slide"), "win.duplicate-slide", null);
         grid.shortcut (_("Delete Slide"), "win.delete-slide", null);
+        grid.shortcut (_("Slide menu (in the slide list)"), null, "<Shift>F10");
+        grid.section (_("On the Slide"));
+        grid.shortcut (_("Next Object"), null, "Tab");
+        grid.shortcut (_("Leave the Slide"), null, "<Control>Tab");
+        grid.shortcut (_("Edit the Object's Text"), null, "Return");
+        grid.shortcut (_("Cut"), null, "<Control>x");
+        grid.shortcut (_("Copy"), null, "<Control>c");
+        grid.shortcut (_("Paste"), null, "<Control>v");
         grid.section (_("Editing"));
         grid.shortcut (_("Undo"), "win.undo", null);
         grid.shortcut (_("Redo"), "win.redo", null);

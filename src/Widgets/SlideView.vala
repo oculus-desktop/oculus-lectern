@@ -32,6 +32,14 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
     /** An edit gesture or key reached the engine; `state` is the document state afterwards. */
     public signal void edited (Json.Object? state);
 
+    static construct {
+        set_accessible_role (Gtk.AccessibleRole.APPLICATION);
+    }
+
+    private Gtk.PopoverMenu context_menu;
+    // What the last copy put on the system clipboard; pasting it back uses the engine's richer copy (shapes, not text).
+    private string? copied_text = null;
+
     private bool pressed = false;
     private Gtk.IMMulticontext input_method = new Gtk.IMMulticontext ();
 
@@ -88,12 +96,43 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         });
         add_controller (motion);
 
+        var menu = new Menu ();
+        menu.append (_("Cut"), "win.cut");
+        menu.append (_("Copy"), "win.copy");
+        menu.append (_("Paste"), "win.paste");
+        menu.append (_("Select All"), "win.select-all");
+        var order = new Menu ();
+        order.append (_("Insert Picture…"), "win.insert::picture");
+        order.append (_("Insert Link…"), "win.link");
+        menu.append_section (null, order);
+        context_menu = new Gtk.PopoverMenu.from_model (menu) { has_arrow = false, halign = Gtk.Align.START };
+        context_menu.set_parent (this);
+
         var secondary = new Gtk.GestureClick () { button = Gdk.BUTTON_SECONDARY };
         secondary.pressed.connect ((n, x, y) => {
             grab_focus ();
             send_pointer ("contextClick", x, y, secondary.get_current_event_state ());
+            open_context_menu (x, y);
         });
         add_controller (secondary);
+        OculusCraft.Style.add_context_menu_keys (this, () => open_context_menu (get_width () / 2.0, get_height () / 2.0));
+
+        var wheel = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.VERTICAL);
+        wheel.scroll.connect ((dx, dy) => {
+            if ((wheel.get_current_event_state () & Gdk.ModifierType.CONTROL_MASK) == 0) {
+                return false;
+            }
+            if (dy < 0) {
+                zoom_in ();
+            } else if (dy > 0) {
+                zoom_out ();
+            }
+            return true;
+        });
+        add_controller (wheel);
+
+        update_property (Gtk.AccessibleProperty.LABEL, _("Slide"),
+                         Gtk.AccessibleProperty.DESCRIPTION, _("Tab selects the next object, Ctrl+Tab leaves the slide."), -1);
 
         var keys = new Gtk.EventControllerKey ();
         keys.set_im_context (input_method);
@@ -252,6 +291,25 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
             default: break;
         }
         var cmd = (state & Gdk.ModifierType.CONTROL_MASK) != 0;
+        // Ctrl+Tab (and Ctrl+Shift+Tab) is the way out: Tab alone belongs to the slide, cycling its objects.
+        if (cmd && (keyval == Gdk.Key.Tab || keyval == Gdk.Key.ISO_Left_Tab)) {
+            leave (keyval == Gdk.Key.ISO_Left_Tab || (state & Gdk.ModifierType.SHIFT_MASK) != 0);
+            return true;
+        }
+        if (keyval == Gdk.Key.ISO_Left_Tab) {
+            name = "Tab";
+        }
+        if (keyval == Gdk.Key.Menu || (keyval == Gdk.Key.F10 && (state & Gdk.ModifierType.SHIFT_MASK) != 0)) {
+            return false;
+        }
+        if (cmd) {
+            switch (Gdk.keyval_to_lower (keyval)) {
+                case Gdk.Key.c: copy.begin (false); return true;
+                case Gdk.Key.x: copy.begin (true); return true;
+                case Gdk.Key.v: paste.begin (); return true;
+                default: break;
+            }
+        }
         if (name == null && cmd) {
             var unicode = Gdk.keyval_to_unicode (Gdk.keyval_to_lower (keyval));
             if (unicode != 0) {
@@ -264,6 +322,21 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         session.key.begin (name, (state & Gdk.ModifierType.SHIFT_MASK) != 0, (state & Gdk.ModifierType.ALT_MASK) != 0, cmd,
                            (obj, res) => after_edit (session.key.end (res)));
         return true;
+    }
+
+    // Moves focus to the next (or previous) control outside the slide, wrapping round the window.
+    public void leave (bool backward) {
+        var window = get_root () as Gtk.Window;
+        if (window == null) {
+            return;
+        }
+        var direction = backward ? Gtk.DirectionType.TAB_BACKWARD : Gtk.DirectionType.TAB_FORWARD;
+        can_focus = false;
+        if (!window.child_focus (direction)) {
+            window.set_focus (null);
+            window.child_focus (direction);
+        }
+        can_focus = true;
     }
 
     // What the editor draws over the raster: selected shapes' corners and the text caret, in slide points.
@@ -283,6 +356,7 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
             return;
         }
         var overlay = state.get_object_member ("overlay");
+        describe (state);
         var boxes = overlay.get_array_member ("boxes");
         selection_boxes = new double[boxes.get_length (), 8];
         for (uint i = 0; i < boxes.get_length (); i++) {
@@ -329,12 +403,84 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         queue_draw ();
     }
 
+    private void open_context_menu (double x, double y) {
+        context_menu.pointing_to = { (int) x, (int) y, 1, 1 };
+        context_menu.popup ();
+    }
+
     public override void dispose () {
+        if (context_menu != null) {
+            context_menu.unparent ();
+            context_menu = null;
+        }
         if (blink_source != 0) {
             Source.remove (blink_source);
             blink_source = 0;
         }
         base.dispose ();
+    }
+
+    // Tells a screen reader which slide this is and what is selected.
+    private void describe (Json.Object state) {
+        var slide_number = (int) state.get_int_member_with_default ("currentSlide", 0) + 1;
+        var total = (int) state.get_int_member_with_default ("slides", 0);
+        var selected = state.has_member ("selectedShapes") ? (int) state.get_array_member ("selectedShapes").get_length () : 0;
+        var what = state.get_boolean_member_with_default ("editingText", false) ? _("Editing text")
+                   : selected == 0 ? _("Nothing selected")
+                   : ngettext ("%d object selected", "%d objects selected", selected).printf (selected);
+        update_property (Gtk.AccessibleProperty.LABEL, _("Slide %d of %d. %s.").printf (slide_number, total, what), -1);
+    }
+
+    /** Copies (or cuts) the selection to the clipboard. */
+    public async void copy (bool cut = false) {
+        var result = yield session.execute (cut ? "edit.cut" : "edit.copy", "{}");
+        if (!result.ok || result.result == null) {
+            return;
+        }
+        try {
+            var reply = Json.from_string (result.result).get_object ();
+            copied_text = reply.get_string_member_with_default ("text", "");
+            get_clipboard ().set_text (copied_text);
+        } catch (Error e) {
+            warning ("Could not read the copy: %s", e.message);
+        }
+        if (cut) {
+            after_edit (result);
+        }
+    }
+
+    /** Pastes: our own copy as objects, other apps' text as text, and a copied image as a picture. */
+    public async void paste () {
+        var clipboard = get_clipboard ();
+        string? text = null;
+        try {
+            text = yield clipboard.read_text_async (null);
+        } catch (Error e) {
+            text = null;
+        }
+        if (text != null && text != copied_text) {
+            var builder = new Json.Builder ();
+            builder.begin_object ().set_member_name ("text").add_string_value (text).end_object ();
+            after_edit (yield session.execute ("edit.paste", Json.to_string (builder.get_root (), false)));
+            return;
+        }
+        if (text == null && clipboard.get_formats ().contain_gtype (typeof (Gdk.Texture))) {
+            try {
+                var texture = yield clipboard.read_texture_async (null);
+                if (texture != null) {
+                    var path = Path.build_filename (Environment.get_user_cache_dir (), "lectern-paste.png");
+                    texture.save_to_png (path);
+                    var builder = new Json.Builder ();
+                    builder.begin_object ().set_member_name ("path").add_string_value (path).end_object ();
+                    after_edit (yield session.execute ("insert.picture", Json.to_string (builder.get_root (), false)));
+                    FileUtils.unlink (path);
+                }
+            } catch (Error e) {
+                warning ("Could not paste the image: %s", e.message);
+            }
+            return;
+        }
+        after_edit (yield session.execute ("edit.paste", "{}"));
     }
 
     private void after_edit (Engine.Session.Result result) {

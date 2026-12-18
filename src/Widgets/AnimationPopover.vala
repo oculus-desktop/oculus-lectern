@@ -108,9 +108,8 @@ public class Lectern.AnimationPopover : Gtk.Popover {
     public async void load () {
         yield ensure_gallery ();
         var result = yield session.execute ("animation.get", "{\"slide\":%d}".printf (slide_index));
-        for (var row = list.get_first_child (); row != null; row = list.get_first_child ()) {
-            list.remove (row);
-        }
+        // remove_all keeps the placeholder ("No animations on this slide"); removing every child would not.
+        list.remove_all ();
         count = 0;
         if (!result.ok || result.result == null) {
             return;

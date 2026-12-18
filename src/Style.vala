@@ -16,6 +16,11 @@ namespace Lectern.Style {
                 background-color: alpha(currentColor, 0.06);
             }
 
+            /* The colour the selected shape has now. */
+            button.lectern-chosen {
+                box-shadow: 0 0 0 2px @accent_color;
+            }
+
             /* The selected slide in the sorter: accent tint plus an accent bar, in light and dark. */
             .navigation-sidebar row:selected {
                 background-color: alpha(@accent_color, 0.22);

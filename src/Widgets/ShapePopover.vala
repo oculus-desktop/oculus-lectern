@@ -47,7 +47,7 @@ public class Lectern.ShapePopover : Gtk.Popover {
         string[] edges = { "left", "center", "right", "top", "middle", "bottom" };
         string[] labels = { _("Align Left"), _("Align Center"), _("Align Right"), _("Align Top"), _("Align Middle"), _("Align Bottom") };
         string[] icons = { "format-justify-left-symbolic", "format-justify-center-symbolic", "format-justify-right-symbolic",
-                           "go-top-symbolic", "view-more-horizontal-symbolic", "go-bottom-symbolic" };
+                           "go-top-symbolic", "lectern-align-middle-symbolic", "go-bottom-symbolic" };
         for (int i = 0; i < edges.length; i++) {
             align.append (command_button (icons[i], labels[i], "arrange.align", "{\"edge\":\"%s\"}".printf (edges[i])));
         }
@@ -91,6 +91,31 @@ public class Lectern.ShapePopover : Gtk.Popover {
         return button;
     }
 
+    private Gtk.Button[] fill_swatches = {};
+    private Gtk.Button[] line_swatches = {};
+
+    // Marks the swatch matching the selected shape's own colour (`node` is its fill), or none.
+    private void mark (Gtk.Button[] buttons, Json.Object? fill) {
+        var current = "";
+        if (fill != null && fill.get_string_member_with_default ("kind", "") == "solid") {
+            var base_color = fill.get_object_member ("color").get_object_member ("base");
+            if (base_color.has_member ("rgb")) {
+                var rgb = base_color.get_object_member ("rgb");
+                current = "#%02x%02x%02x".printf ((uint) rgb.get_int_member ("r"), (uint) rgb.get_int_member ("g"),
+                                                  (uint) rgb.get_int_member ("b"));
+            }
+        }
+        for (int i = 0; i < buttons.length; i++) {
+            var chosen = COLORS[i] == current;
+            if (chosen) {
+                buttons[i].add_css_class ("lectern-chosen");
+            } else {
+                buttons[i].remove_css_class ("lectern-chosen");
+            }
+            buttons[i].update_state (Gtk.AccessibleState.PRESSED, chosen ? Gtk.AccessibleTristate.TRUE : Gtk.AccessibleTristate.FALSE, -1);
+        }
+    }
+
     private Gtk.Widget swatches (bool fill) {
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
         foreach (var color in COLORS) {
@@ -111,6 +136,11 @@ public class Lectern.ShapePopover : Gtk.Popover {
             button.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
             button.clicked.connect (() => run.begin (fill ? "shape.fill" : "shape.line", "{\"color\":\"%s\"}".printf (chosen)));
             row.append (button);
+            if (fill) {
+                fill_swatches += button;
+            } else {
+                line_swatches += button;
+            }
         }
         var none = new Gtk.Button.with_label (_("None"));
         none.clicked.connect (() => run.begin (fill ? "shape.fill" : "shape.line", "{\"none\":true}"));
@@ -145,6 +175,12 @@ public class Lectern.ShapePopover : Gtk.Popover {
         }
         try {
             var root = Json.from_string (result.result).get_object ();
+            if (root.has_member ("shape")) {
+                var shape = root.get_object_member ("shape");
+                mark (fill_swatches, shape.has_member ("fill") && !shape.get_null_member ("fill") ? shape.get_object_member ("fill") : null);
+                var line = shape.has_member ("line") && !shape.get_null_member ("line") ? shape.get_object_member ("line") : null;
+                mark (line_swatches, line != null && line.has_member ("fill") && !line.get_null_member ("fill") ? line.get_object_member ("fill") : null);
+            }
             if (!root.has_member ("box")) {
                 return;
             }
