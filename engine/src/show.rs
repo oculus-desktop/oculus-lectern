@@ -386,6 +386,8 @@ mod tests {
             assert_eq!(lc_show_end(s), crate::LC_OK);
             assert_ne!(lc_show_next(s), crate::LC_OK, "no show runs after it ended");
             crate::lc_session_free(s);
+
+            crate::lc_session_free(s);
         }
     }
 
@@ -409,6 +411,33 @@ mod tests {
                 let n = 20;
                 for k in 0..n {
                     let image = lc_show_render(s, &LcShowRequest { scale, time: f64::from(k) * 0.05 });
+                    assert!(!image.is_null());
+                    crate::lc_image_free(image);
+                }
+                eprintln!("show frame {label}: {:.1} ms", start.elapsed().as_secs_f64() * 1000.0 / f64::from(n));
+            }
+            crate::lc_session_free(s);
+
+            // A busy slide: a chart, a diagram and many text boxes.
+            let s = crate::lc_session_new();
+            assert_eq!(crate::lc_session_new_deck(s, std::ptr::null()), crate::LC_OK);
+            let run = |c: &str, p: &str| {
+                let c = std::ffi::CString::new(c).unwrap();
+                let p = std::ffi::CString::new(p).unwrap();
+                assert_eq!(crate::lc_session_run(s, c.as_ptr(), p.as_ptr()), crate::LC_OK, "{c:?}");
+            };
+            run("insert.chart", r#"{"type":"column","rect":[40,40,420,260]}"#);
+            run("insert.smartArt", r#"{"kind":"cycle","items":["A","B","C","D","E","F"],"rect":[500,40,420,260]}"#);
+            for i in 0..40 {
+                let (x, y) = (40 + (i % 8) * 110, 320 + (i / 8) * 40);
+                run("insert.textBox", &format!(r#"{{"text":"Item {i} with some longer text to lay out","rect":[{x},{y},105,36]}}"#));
+            }
+            assert_eq!(lc_show_begin(s, 0), crate::LC_OK);
+            for (label, scale) in [("busy 1080p", 2.0), ("busy 4K", 4.0)] {
+                let start = std::time::Instant::now();
+                let n = 20;
+                for _ in 0..n {
+                    let image = lc_show_render(s, &LcShowRequest { scale, time: 0.0 });
                     assert!(!image.is_null());
                     crate::lc_image_free(image);
                 }
