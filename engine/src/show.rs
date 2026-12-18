@@ -386,8 +386,6 @@ mod tests {
             assert_eq!(lc_show_end(s), crate::LC_OK);
             assert_ne!(lc_show_next(s), crate::LC_OK, "no show runs after it ended");
             crate::lc_session_free(s);
-
-            crate::lc_session_free(s);
         }
     }
 
