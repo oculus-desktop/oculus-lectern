@@ -42,17 +42,51 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         focusable = true;
         overflow = Gtk.Overflow.HIDDEN;
 
+        // A drag gesture sends the press and the release (it ends even when the pointer has moved far); a click
+        // gesture adds the double and triple clicks; motion while pressed is the drag itself.
+        var press = new Gtk.GestureDrag () { button = Gdk.BUTTON_PRIMARY };
+        press.drag_begin.connect ((x, y) => {
+            grab_focus ();
+            var spot = picture_spot_at (x, y);
+            if (spot >= 0) {
+                press.set_state (Gtk.EventSequenceState.CLAIMED);
+                request_picture (spot);
+                return;
+            }
+            pressed = true;
+            send_pointer ("down", x, y, press.get_current_event_state ());
+        });
+        press.drag_update.connect ((dx, dy) => {
+            double x, y;
+            if (pressed && press.get_start_point (out x, out y)) {
+                queue_drag (x + dx, y + dy, press.get_current_event_state ());
+            }
+        });
+        press.drag_end.connect ((dx, dy) => {
+            double x, y;
+            if (pressed && press.get_start_point (out x, out y)) {
+                pressed = false;
+                waiting_drag = false;
+                send_pointer ("up", x + dx, y + dy, press.get_current_event_state ());
+            }
+        });
+        add_controller (press);
+
         var click = new Gtk.GestureClick () { button = Gdk.BUTTON_PRIMARY };
         click.pressed.connect ((n, x, y) => {
-            grab_focus ();
-            pressed = true;
-            send_pointer (n >= 3 ? "tripleClick" : n == 2 ? "doubleClick" : "down", x, y, click.get_current_event_state ());
-        });
-        click.released.connect ((n, x, y) => {
-            pressed = false;
-            send_pointer ("up", x, y, click.get_current_event_state ());
+            if (n >= 2 && picture_spot_at (x, y) < 0) {
+                send_pointer (n >= 3 ? "tripleClick" : "doubleClick", x, y, click.get_current_event_state ());
+            }
         });
         add_controller (click);
+
+        var motion = new Gtk.EventControllerMotion ();
+        motion.motion.connect ((x, y) => {
+            if (!pressed) {
+                update_cursor (x, y);
+            }
+        });
+        add_controller (motion);
 
         var secondary = new Gtk.GestureClick () { button = Gdk.BUTTON_SECONDARY };
         secondary.pressed.connect ((n, x, y) => {
@@ -60,14 +94,6 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
             send_pointer ("contextClick", x, y, secondary.get_current_event_state ());
         });
         add_controller (secondary);
-
-        var motion = new Gtk.EventControllerMotion ();
-        motion.motion.connect ((x, y) => {
-            if (pressed) {
-                send_pointer ("drag", x, y, motion.get_current_event_state ());
-            }
-        });
-        add_controller (motion);
 
         var keys = new Gtk.EventControllerKey ();
         keys.set_im_context (input_method);
@@ -84,6 +110,115 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
                 input_method.focus_out ();
             }
         });
+    }
+
+    // One drag event is in flight at a time; the latest position waits for it, so a fast pointer never queues up.
+    private bool drag_busy = false;
+    private bool waiting_drag = false;
+    private double drag_x = 0;
+    private double drag_y = 0;
+    private Gdk.ModifierType drag_mods = 0;
+
+    private void queue_drag (double x, double y, Gdk.ModifierType mods) {
+        drag_x = x;
+        drag_y = y;
+        drag_mods = mods;
+        if (drag_busy) {
+            waiting_drag = true;
+            return;
+        }
+        send_drag.begin ();
+    }
+
+    private async void send_drag () {
+        drag_busy = true;
+        do {
+            waiting_drag = false;
+            var scale = effective_scale ();
+            double sx, sy;
+            to_slide (drag_x, drag_y, out sx, out sy);
+            var result = yield session.pointer ("drag", sx, sy, (drag_mods & Gdk.ModifierType.SHIFT_MASK) != 0,
+                                                (drag_mods & Gdk.ModifierType.ALT_MASK) != 0,
+                                                (drag_mods & Gdk.ModifierType.CONTROL_MASK) != 0, 4.0 / scale);
+            after_edit (result);
+        } while (waiting_drag && pressed);
+        drag_busy = false;
+    }
+
+    private void to_slide (double x, double y, out double sx, out double sy) {
+        var scale = effective_scale ();
+        sx = (x - (get_width () - slide_width * scale) / 2) / scale;
+        sy = (y - (get_height () - slide_height * scale) / 2) / scale;
+    }
+
+    // Which empty placeholder's "add picture" button is at this widget point, or -1.
+    private int picture_spot_at (double x, double y) {
+        if (!editing) {
+            return -1;
+        }
+        double sx, sy;
+        to_slide (x, y, out sx, out sy);
+        var reach = 24.0 / effective_scale ();
+        for (int i = 0; i * 2 + 1 < picture_spots.length; i++) {
+            if (Math.fabs (sx - picture_spots[i * 2]) <= reach && Math.fabs (sy - picture_spots[i * 2 + 1]) <= reach) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void request_picture (int spot) {
+        picture_requested (picture_spots[spot * 2], picture_spots[spot * 2 + 1]);
+    }
+
+    // The pointer shows what a drag would do: rotate, resize (by the handle's direction) or move.
+    private void update_cursor (double x, double y) {
+        if (picture_spot_at (x, y) >= 0) {
+            set_cursor_from_name ("pointer");
+            return;
+        }
+        double sx, sy;
+        to_slide (x, y, out sx, out sy);
+        var reach = 6.0 / effective_scale ();
+        if (rotate_handle.length == 2 && Math.hypot (sx - rotate_handle[0], sy - rotate_handle[1]) <= reach) {
+            set_cursor_from_name ("grab");
+            return;
+        }
+        string[] names = { "nwse-resize", "ns-resize", "nesw-resize", "ew-resize" };
+        for (int i = 0; i < selection_boxes.length[0]; i++) {
+            double cx = 0, cy = 0;
+            for (int c = 0; c < 4; c++) {
+                cx += selection_boxes[i, c * 2] / 4;
+                cy += selection_boxes[i, c * 2 + 1] / 4;
+            }
+            var inside = false;
+            for (int c = 0; c < 4; c++) {
+                var n = (c + 1) % 4;
+                var ax = selection_boxes[i, c * 2];
+                var ay = selection_boxes[i, c * 2 + 1];
+                var bx = selection_boxes[i, n * 2];
+                var by = selection_boxes[i, n * 2 + 1];
+                double[] hx = { ax, (ax + bx) / 2 };
+                double[] hy = { ay, (ay + by) / 2 };
+                for (int k = 0; k < 2; k++) {
+                    if (Math.hypot (sx - hx[k], sy - hy[k]) <= reach) {
+                        var angle = Math.atan2 (hy[k] - cy, hx[k] - cx) * 180 / Math.PI;
+                        // Eight directions, opposite ones sharing a cursor; east-west is index 3.
+                        var sector = ((int) Math.round ((angle + 360) / 45)) % 4;
+                        set_cursor_from_name (names[(sector + 3) % 4]);
+                        return;
+                    }
+                }
+                if ((ay > sy) != (by > sy) && sx < (bx - ax) * (sy - ay) / (by - ay) + ax) {
+                    inside = !inside;
+                }
+            }
+            if (inside) {
+                set_cursor_from_name (caret_line.length > 0 ? "text" : "move");
+                return;
+            }
+        }
+        set_cursor_from_name (null);
     }
 
     // Widget coordinates to slide points; the slide is centred, drawn at `effective_scale`.
@@ -136,6 +271,11 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
     private double[] caret_line = {};
     private bool caret_visible = true;
     private uint blink_source = 0;
+    private double[] rotate_handle = {};
+    private double[] picture_spots = {};
+
+    /** The person asked to put a picture into the empty placeholder centred at this slide point. */
+    public signal void picture_requested (double x, double y);
 
     /** Takes the selection and caret from a document state (its `overlay`). */
     public void set_overlay (Json.Object? state) {
@@ -158,6 +298,18 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
             var line = overlay.get_array_member ("caret");
             caret_line = { line.get_double_element (0), line.get_double_element (1),
                            line.get_double_element (2), line.get_double_element (3) };
+        }
+        rotate_handle = {};
+        if (overlay.has_member ("rotate") && !overlay.get_null_member ("rotate")) {
+            var point = overlay.get_array_member ("rotate");
+            rotate_handle = { point.get_double_element (0), point.get_double_element (1) };
+        }
+        picture_spots = {};
+        if (overlay.has_member ("pictures")) {
+            overlay.get_array_member ("pictures").foreach_element ((a, i, e) => {
+                picture_spots += e.get_array ().get_double_element (0);
+                picture_spots += e.get_array ().get_double_element (1);
+            });
         }
         caret_visible = true;
         if (caret_line.length > 0 && blink_source == 0) {
@@ -316,6 +468,22 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         draw_overlay (snapshot, bounds.get_x (), bounds.get_y (), (float) scale);
     }
 
+    // A round accent button with a picture glyph, in the middle of an empty placeholder.
+    private void draw_picture_button (Gtk.Snapshot snapshot, float x, float y, Gdk.RGBA accent) {
+        var disc = new Gsk.PathBuilder ();
+        disc.add_circle (Graphene.Point ().init (x, y), 22);
+        snapshot.append_fill (disc.to_path (), Gsk.FillRule.WINDING, accent);
+        var glyph = new Gsk.PathBuilder ();
+        glyph.add_rect (Graphene.Rect ().init (x - 11, y - 9, 22, 18));
+        glyph.move_to (x - 9, y + 7);
+        glyph.line_to (x - 3, y - 1);
+        glyph.line_to (x + 1, y + 4);
+        glyph.line_to (x + 4, y + 1);
+        glyph.line_to (x + 9, y + 7);
+        glyph.add_circle (Graphene.Point ().init (x + 5, y - 4), 2);
+        snapshot.append_stroke (glyph.to_path (), new Gsk.Stroke (1.8f), { 1, 1, 1, 1 });
+    }
+
     private void draw_overlay (Gtk.Snapshot snapshot, float ox, float oy, float scale) {
         if (!editing) {
             return;
@@ -355,6 +523,17 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
                     snapshot.append_border (edge, w, edges);
                 }
             }
+        }
+        if (rotate_handle.length == 2) {
+            var centre = Graphene.Point ().init (ox + (float) rotate_handle[0] * scale, oy + (float) rotate_handle[1] * scale);
+            var circle = new Gsk.PathBuilder ();
+            circle.add_circle (centre, 5);
+            var path = circle.to_path ();
+            snapshot.append_fill (path, Gsk.FillRule.WINDING, { 1, 1, 1, 1 });
+            snapshot.append_stroke (path, new Gsk.Stroke (1.5f), accent);
+        }
+        for (int i = 0; i * 2 + 1 < picture_spots.length; i++) {
+            draw_picture_button (snapshot, ox + (float) picture_spots[i * 2] * scale, oy + (float) picture_spots[i * 2 + 1] * scale, accent);
         }
         if (caret_line.length == 4 && caret_visible) {
             var caret = new Gsk.PathBuilder ();

@@ -34,6 +34,22 @@ private struct Spot {
 }
 
 // A point inside the first shape of slide 1, read from the engine's own description of it.
+private async void drag (Lectern.MainWindow window, double x0, double y0, double x1, double y1) {
+    yield window.canvas.pointer_at ("down", x0, y0);
+    for (int i = 1; i <= 4; i++) {
+        yield window.canvas.pointer_at ("drag", x0 + (x1 - x0) * i / 4, y0 + (y1 - y0) * i / 4);
+    }
+    yield window.canvas.pointer_at ("up", x1, y1);
+}
+
+// The box of the last shape on the first slide: x, y, width, height.
+private async double[] first_box (Lectern.MainWindow window) {
+    var info = yield window.engine.execute ("slide.inspect", "{\"index\":0}");
+    var shapes = Json.from_string (info.result).get_object ().get_array_member ("shapes");
+    var box = shapes.get_object_element (shapes.get_length () - 1).get_array_member ("box");
+    return { box.get_double_element (0), box.get_double_element (1), box.get_double_element (2), box.get_double_element (3) };
+}
+
 private async Spot find_shape_point (Lectern.MainWindow window) {
     var info = yield window.engine.execute ("slide.inspect", "{\"index\":0}");
     var spot = Spot () { x = 480, y = 270 };
@@ -265,6 +281,47 @@ private async void drive (Lectern.Application app) {
             yield settle (300);
         }
         assert ((yield window.engine.execute ("transition.set", "{\"kind\":\"none\",\"index\":1}")).ok);
+    }
+
+    // Dragging: a shape moves with the pointer, a corner handle resizes it, and a picture placeholder takes a picture.
+    {
+        var other = new Lectern.MainWindow (window.application);
+        other.present ();
+        other.on_new (null);
+        yield settle (1200);
+        assert ((yield other.engine.execute ("shape.insert", "{\"preset\":\"rect\",\"rect\":[100,100,200,100]}")).ok);
+        yield drag (other, 150, 150, 250, 190);
+        var box = yield first_box (other);
+        assert (Math.fabs (box[0] - 200) < 8 && Math.fabs (box[1] - 140) < 8);
+        yield drag (other, box[0] + box[2], box[1] + box[3], box[0] + box[2] + 60, box[1] + box[3] + 40);
+        var bigger = yield first_box (other);
+        assert (bigger[2] > box[2] + 40 && bigger[3] > box[3] + 20);
+
+        assert ((yield other.engine.execute ("slide.new", "{\"layout\":\"Picture with Caption\"}")).ok);
+        var slide = Json.from_string ((yield other.engine.execute ("slide.inspect", "{\"index\":1}")).result).get_object ();
+        double px = -1, py = -1;
+        var shapes = slide.get_array_member ("shapes");
+        for (int i = 0; i < shapes.get_length (); i++) {
+            var shape_box = shapes.get_object_element (i).get_array_member ("box");
+            var placeholder = shapes.get_object_element (i).get_string_member_with_default ("placeholder", "");
+            if (placeholder.down ().has_prefix ("pic")) {
+                px = shape_box.get_double_element (0) + shape_box.get_double_element (2) / 2;
+                py = shape_box.get_double_element (1) + shape_box.get_double_element (3) / 2;
+            }
+        }
+        if (px < 0) {
+            printerr ("placeholders: %s\n", (yield other.engine.execute ("slide.inspect", "{\"index\":1}")).result);
+        }
+        assert (px >= 0);
+        yield other.canvas.pointer_at ("down", px, py);
+        yield other.canvas.pointer_at ("up", px, py);
+        var fill_png = Path.build_filename (Environment.get_tmp_dir (), "lectern-smoke-placeholder.png");
+        new Gdk.MemoryTexture (8, 8, Gdk.MemoryFormat.R8G8B8A8, new Bytes (new uint8[256]), 32).save_to_png (fill_png);
+        assert ((yield other.engine.execute ("insert.picture", "{\"path\":\"%s\"}".printf (fill_png))).ok);
+        var filled = Json.from_string ((yield other.engine.execute ("slide.inspect", "{\"index\":1}")).result).get_object ();
+        assert (filled.get_array_member ("shapes").get_length () == shapes.get_length ());
+        other.force_close ();
+        yield settle (300);
     }
 
     // The layout gallery lists every layout, with pictures.

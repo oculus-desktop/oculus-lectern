@@ -101,6 +101,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         slide_view = new SlideView (session);
         slide_view.zoom_changed.connect ((percent) => status_bar.zoom.percent = percent);
         slide_view.edited.connect (on_edited);
+        slide_view.picture_requested.connect ((x, y) => insert_into_placeholder.begin (x, y));
 
         var new_button = new Gtk.Button.from_icon_name ("document-new") {
             action_name = "win.new",
@@ -1528,6 +1529,13 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             presenter.fullscreen_on_monitor (monitor);
         }
         presenter.present ();
+    }
+
+    /** Selects the empty placeholder centred at (x, y), then asks for a picture, which the engine puts into it. */
+    public async void insert_into_placeholder (double x, double y) {
+        yield slide_view.pointer_at ("down", x, y);
+        yield slide_view.pointer_at ("up", x, y);
+        yield insert_object ("picture");
     }
 
     // Puts a new object in the middle of the slide; the engine selects it, so it can be dragged or typed into.

@@ -54,5 +54,29 @@ fn overlay(doc: &deckcraft_engine::DocState) -> Value {
         .as_ref()
         .and_then(|t| deckcraft_engine::cmd::text::caret_line(doc, t))
         .map(|(a, b)| json!([a.x, a.y, b.x, b.y]));
-    json!({ "boxes": boxes, "caret": caret })
+    // The rotation handle of a single selected shape, above its top edge in the rotated frame (as the engine hit-tests it).
+    let rotate = match doc.selected_shapes().as_slice() {
+        [shape] => {
+            let x = deckcraft_engine::cmd::xfrm_of(&doc.doc, &doc.selection, shape);
+            let up = if x.flip_v { 1.0 } else { -1.0 };
+            let d = up * (x.h / 2.0 + 20.0);
+            let (sin, cos) = x.rot.to_radians().sin_cos();
+            json!([x.x + x.w / 2.0 - sin * d, x.y + x.h / 2.0 + cos * d])
+        }
+        _ => Value::Null,
+    };
+    // Empty picture and content placeholders, by their centres: the editor offers "add a picture" there.
+    let pictures: Vec<Value> = doc
+        .shapes()
+        .iter()
+        .filter(|shape| {
+            shape.ph_type().is_some_and(|k| matches!(k, deckcraft_model::PhType::Picture | deckcraft_model::PhType::Obj))
+                && shape.text.as_ref().is_none_or(|t| t.is_empty())
+        })
+        .map(|shape| {
+            let x = deckcraft_engine::cmd::xfrm_of(&doc.doc, &doc.selection, shape);
+            json!([x.x + x.w / 2.0, x.y + x.h / 2.0])
+        })
+        .collect();
+    json!({ "boxes": boxes, "caret": caret, "rotate": rotate, "pictures": pictures })
 }
