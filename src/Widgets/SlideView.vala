@@ -345,6 +345,7 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
     private bool caret_visible = true;
     private uint blink_source = 0;
     private double[] rotate_handle = {};
+    private double[] highlight = {};
     private double[] picture_spots = {};
 
     /** The person asked to put a picture into the empty placeholder centred at this slide point. */
@@ -372,6 +373,16 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
             var line = overlay.get_array_member ("caret");
             caret_line = { line.get_double_element (0), line.get_double_element (1),
                            line.get_double_element (2), line.get_double_element (3) };
+        }
+        highlight = {};
+        if (overlay.has_member ("highlight")) {
+            overlay.get_array_member ("highlight").foreach_element ((a, i, e) => {
+                var quad = e.get_array ();
+                for (uint c = 0; c < 4; c++) {
+                    highlight += quad.get_array_element (c).get_double_element (0);
+                    highlight += quad.get_array_element (c).get_double_element (1);
+                }
+            });
         }
         rotate_handle = {};
         if (overlay.has_member ("rotate") && !overlay.get_null_member ("rotate")) {
@@ -644,6 +655,18 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
             accent = { 0.21f, 0.54f, 0.9f, 1 };
         }
         var line = 1.5f;
+        // Selected text: a translucent accent wash over each piece of the range, so the letters stay readable.
+        var wash = accent;
+        wash.alpha = 0.38f;
+        for (int q = 0; q * 8 + 7 < highlight.length; q++) {
+            var quad = new Gsk.PathBuilder ();
+            quad.move_to (ox + (float) highlight[q * 8] * scale, oy + (float) highlight[q * 8 + 1] * scale);
+            for (int c = 1; c < 4; c++) {
+                quad.line_to (ox + (float) highlight[q * 8 + c * 2] * scale, oy + (float) highlight[q * 8 + c * 2 + 1] * scale);
+            }
+            quad.close ();
+            snapshot.append_fill (quad.to_path (), Gsk.FillRule.WINDING, wash);
+        }
         for (int i = 0; i < selection_boxes.length[0]; i++) {
             var path = new Gsk.PathBuilder ();
             float[] px = new float[4];

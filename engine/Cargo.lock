@@ -1657,6 +1657,7 @@ dependencies = [
  "deckcraft-geom",
  "deckcraft-model",
  "deckcraft-render",
+ "deckcraft-text",
  "oculus-craft-ffi",
  "serde_json",
 ]

@@ -351,6 +351,17 @@ private async void drive (Lectern.Application app) {
         yield keys.move_slide (1, 0);
         var first = Json.from_string ((yield keys.engine.execute ("slide.inspect", "{\"index\":0}")).result).get_object ();
         assert (first.get_string_member_with_default ("layout", "") != "Title Slide");
+        // Selected text is highlighted: the state carries a quad for it.
+        assert ((yield keys.engine.execute ("insert.textBox", "{\"text\":\"Highlight me\",\"rect\":[100,100,400,80]}")).ok);
+        assert ((yield keys.engine.execute ("text.edit", "{}")).ok);
+        var selected = yield keys.engine.execute ("text.select", "{\"anchor\":[0,0],\"caret\":[0,9]}");
+        assert (selected.ok);
+        var overlay = selected.state.get_object_member ("overlay");
+        assert (overlay.get_array_member ("highlight").get_length () > 0);
+        keys.canvas.set_overlay (selected.state);
+        keys.canvas.refresh ();
+        yield settle (800);
+        screenshot (keys, "highlight");
         keys.force_close ();
         yield settle (300);
     }

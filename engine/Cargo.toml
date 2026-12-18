@@ -19,6 +19,7 @@ deckcraft-engine = { git = "https://github.com/oculus-desktop/deckcraft", rev = 
 deckcraft-render = { git = "https://github.com/oculus-desktop/deckcraft", rev = "06a698e8c9b333757ca7f4b82659a26e069308f9" }
 deckcraft-anim = { git = "https://github.com/oculus-desktop/deckcraft", rev = "06a698e8c9b333757ca7f4b82659a26e069308f9" }
 deckcraft-geom = { git = "https://github.com/oculus-desktop/deckcraft", rev = "06a698e8c9b333757ca7f4b82659a26e069308f9" }
+deckcraft-text = { git = "https://github.com/oculus-desktop/deckcraft", rev = "06a698e8c9b333757ca7f4b82659a26e069308f9" }
 deckcraft-model = { git = "https://github.com/oculus-desktop/deckcraft", rev = "06a698e8c9b333757ca7f4b82659a26e069308f9" }
 serde_json = "1"
 

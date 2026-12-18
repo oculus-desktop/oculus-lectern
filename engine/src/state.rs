@@ -54,6 +54,27 @@ fn overlay(doc: &deckcraft_engine::DocState) -> Value {
         .as_ref()
         .and_then(|t| deckcraft_engine::cmd::text::caret_line(doc, t))
         .map(|(a, b)| json!([a.x, a.y, b.x, b.y]));
+    // The selected range of the text being edited, a quad per line piece (the shape's rotation and flips applied).
+    let highlight: Vec<Value> = doc
+        .selection
+        .text
+        .as_ref()
+        .filter(|t| t.anchor != t.caret)
+        .and_then(|t| {
+            let (layout, to_slide) = deckcraft_engine::cmd::text::text_frame(doc, t)?;
+            let at = |p: (usize, usize)| deckcraft_text::Pos { para: p.0, ch: p.1 };
+            Some(
+                layout
+                    .selection_rects(at(t.anchor), at(t.caret))
+                    .into_iter()
+                    .map(|r| {
+                        let corners = [Point::new(r.x0, r.y0), Point::new(r.x1, r.y0), Point::new(r.x1, r.y1), Point::new(r.x0, r.y1)];
+                        Value::Array(corners.iter().map(|c| { let p = to_slide * *c; json!([p.x, p.y]) }).collect())
+                    })
+                    .collect(),
+            )
+        })
+        .unwrap_or_default();
     // The rotation handle of a single selected shape, above its top edge in the rotated frame (as the engine hit-tests it).
     let rotate = match doc.selected_shapes().as_slice() {
         [shape] => {
@@ -78,5 +99,5 @@ fn overlay(doc: &deckcraft_engine::DocState) -> Value {
             json!([x.x + x.w / 2.0, x.y + x.h / 2.0])
         })
         .collect();
-    json!({ "boxes": boxes, "caret": caret, "rotate": rotate, "pictures": pictures })
+    json!({ "boxes": boxes, "caret": caret, "rotate": rotate, "pictures": pictures, "highlight": highlight })
 }
