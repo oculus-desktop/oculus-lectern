@@ -671,6 +671,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         if (state == null) {
             return;
         }
+        slide_view.set_overlay (state);
         deck_dirty = state.has_member ("dirty") && state.get_boolean_member ("dirty");
         deck_revision = state.has_member ("revision") ? state.get_int_member ("revision") : deck_revision;
         deck_path = state.has_member ("path") && !state.get_null_member ("path") ? state.get_string_member ("path") : null;

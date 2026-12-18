@@ -790,6 +790,30 @@ private async void store_shots (Lectern.Application app) {
     window.select_slide (1);
     yield settle (1500);
     screenshot (window, "editing");
+    if (Environment.get_variable ("LECTERN_EDIT_SHOTS") != null) {
+        window.select_slide (0);
+        yield settle (800);
+        var spot = yield find_shape_point (window);
+        yield window.canvas.pointer_at ("down", spot.x, spot.y);
+        yield window.canvas.pointer_at ("up", spot.x, spot.y);
+        yield settle (500);
+        screenshot (window, "selected");
+        yield window.canvas.pointer_at ("down", spot.x, spot.y);
+        yield window.canvas.pointer_at ("up", spot.x, spot.y);
+        yield window.canvas.pointer_at ("down", spot.x, spot.y);
+        yield window.canvas.pointer_at ("up", spot.x, spot.y);
+        yield settle (500);
+        screenshot (window, "text-edit-a");
+        yield settle (600);
+        screenshot (window, "text-edit-b");
+        window.activate_action ("new-template", null);
+        yield settle (2500);
+        foreach (var top in Gtk.Window.list_toplevels ()) {
+            if (top != window && top.visible) {
+                screenshot (top, "template");
+            }
+        }
+    }
     Adw.StyleManager.get_default ().color_scheme = Adw.ColorScheme.FORCE_DARK;
     Gtk.Settings.get_default ().gtk_application_prefer_dark_theme = true;
     yield settle (1200);

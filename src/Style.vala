@@ -16,6 +16,16 @@ namespace Lectern.Style {
                 background-color: alpha(currentColor, 0.06);
             }
 
+            /* The selected slide in the sorter: accent tint plus an accent bar, in light and dark. */
+            .navigation-sidebar row:selected {
+                background-color: alpha(@accent_color, 0.22);
+                box-shadow: inset 4px 0 0 @accent_color;
+            }
+
+            .navigation-sidebar row:selected .lectern-slide {
+                box-shadow: 0 0 0 2px @accent_color;
+            }
+
             .lectern-slide {
                 box-shadow: 0 0 0 1px alpha(black, 0.10),
                             0 1px 3px alpha(black, 0.16),

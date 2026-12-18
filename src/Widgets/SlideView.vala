@@ -131,7 +131,62 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         return true;
     }
 
+    // What the editor draws over the raster: selected shapes' corners and the text caret, in slide points.
+    private double[,] selection_boxes = new double[0, 8];
+    private double[] caret_line = {};
+    private bool caret_visible = true;
+    private uint blink_source = 0;
+
+    /** Takes the selection and caret from a document state (its `overlay`). */
+    public void set_overlay (Json.Object? state) {
+        if (state == null || !state.has_member ("overlay")) {
+            return;
+        }
+        var overlay = state.get_object_member ("overlay");
+        var boxes = overlay.get_array_member ("boxes");
+        selection_boxes = new double[boxes.get_length (), 8];
+        for (uint i = 0; i < boxes.get_length (); i++) {
+            var corners = boxes.get_array_element (i);
+            for (uint c = 0; c < 4; c++) {
+                var point = corners.get_array_element (c);
+                selection_boxes[i, c * 2] = point.get_double_element (0);
+                selection_boxes[i, c * 2 + 1] = point.get_double_element (1);
+            }
+        }
+        caret_line = {};
+        if (overlay.has_member ("caret") && !overlay.get_null_member ("caret")) {
+            var line = overlay.get_array_member ("caret");
+            caret_line = { line.get_double_element (0), line.get_double_element (1),
+                           line.get_double_element (2), line.get_double_element (3) };
+        }
+        caret_visible = true;
+        if (caret_line.length > 0 && blink_source == 0) {
+            // Blink at the desktop's rate while text is being edited.
+            int time = 1200;
+            Gtk.Settings.get_default ().get ("gtk-cursor-blink-time", out time);
+            blink_source = Timeout.add (int.max (200, time / 2), () => {
+                if (caret_line.length == 0) {
+                    blink_source = 0;
+                    return Source.REMOVE;
+                }
+                caret_visible = !caret_visible;
+                queue_draw ();
+                return Source.CONTINUE;
+            });
+        }
+        queue_draw ();
+    }
+
+    public override void dispose () {
+        if (blink_source != 0) {
+            Source.remove (blink_source);
+            blink_source = 0;
+        }
+        base.dispose ();
+    }
+
     private void after_edit (Engine.Session.Result result) {
+        set_overlay (result.state);
         edited (result.state);
         request_render ();
     }
@@ -258,5 +313,57 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         float[] widths = { 1, 1, 1, 1 };
         Gdk.RGBA[] colors = { { 0, 0, 0, 0.12f }, { 0, 0, 0, 0.12f }, { 0, 0, 0, 0.12f }, { 0, 0, 0, 0.12f } };
         snapshot.append_border (frame, widths, colors);
+        draw_overlay (snapshot, bounds.get_x (), bounds.get_y (), (float) scale);
+    }
+
+    private void draw_overlay (Gtk.Snapshot snapshot, float ox, float oy, float scale) {
+        if (!editing) {
+            return;
+        }
+        Gdk.RGBA accent;
+        if (!get_style_context ().lookup_color ("accent_color", out accent)) {
+            accent = { 0.21f, 0.54f, 0.9f, 1 };
+        }
+        var line = 1.5f;
+        for (int i = 0; i < selection_boxes.length[0]; i++) {
+            var path = new Gsk.PathBuilder ();
+            float[] px = new float[4];
+            float[] py = new float[4];
+            for (int c = 0; c < 4; c++) {
+                px[c] = ox + (float) selection_boxes[i, c * 2] * scale;
+                py[c] = oy + (float) selection_boxes[i, c * 2 + 1] * scale;
+            }
+            path.move_to (px[0], py[0]);
+            for (int c = 1; c < 4; c++) {
+                path.line_to (px[c], py[c]);
+            }
+            path.close ();
+            var stroke = new Gsk.Stroke (line);
+            snapshot.append_stroke (path.to_path (), stroke, accent);
+            // Handles at the corners and edge midpoints: small squares, white with an accent edge.
+            var size = 8.0f;
+            for (int c = 0; c < 4; c++) {
+                var n = (c + 1) % 4;
+                float[] hx = { px[c], (px[c] + px[n]) / 2 };
+                float[] hy = { py[c], (py[c] + py[n]) / 2 };
+                for (int k = 0; k < 2; k++) {
+                    var handle = Graphene.Rect ().init (hx[k] - size / 2, hy[k] - size / 2, size, size);
+                    snapshot.append_color ({ 1, 1, 1, 1 }, handle);
+                    var edge = Gsk.RoundedRect ().init_from_rect (handle, 0);
+                    float[] w = { 1.5f, 1.5f, 1.5f, 1.5f };
+                    Gdk.RGBA[] edges = { accent, accent, accent, accent };
+                    snapshot.append_border (edge, w, edges);
+                }
+            }
+        }
+        if (caret_line.length == 4 && caret_visible) {
+            var caret = new Gsk.PathBuilder ();
+            caret.move_to (ox + (float) caret_line[0] * scale, oy + (float) caret_line[1] * scale);
+            caret.line_to (ox + (float) caret_line[2] * scale, oy + (float) caret_line[3] * scale);
+            var path = caret.to_path ();
+            // A light halo under a dark line, so it reads on a dark slide as well as a light one.
+            snapshot.append_stroke (path, new Gsk.Stroke (4f), { 1, 1, 1, 0.8f });
+            snapshot.append_stroke (path, new Gsk.Stroke (1.5f), { 0.05f, 0.05f, 0.05f, 1 });
+        }
     }
 }
