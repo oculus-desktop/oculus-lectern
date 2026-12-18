@@ -335,6 +335,8 @@ private async void drive (Lectern.Application app) {
         keys.present ();
         keys.on_new (null);
         yield settle (1200);
+        // A presentation that was only just created already has its layouts (the galleries were empty without them).
+        assert (keys.layout_names.strip () != "");
         keys.canvas.grab_focus ();
         keys.canvas.leave (false);
         assert (keys.focus_widget != null && keys.focus_widget != keys.canvas);

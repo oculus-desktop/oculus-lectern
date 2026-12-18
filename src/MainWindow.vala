@@ -178,6 +178,11 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         };
         layout_gallery.show.connect (() => build_layout_gallery.begin ());
         change_gallery = new Gtk.Popover () { position = Gtk.PositionType.RIGHT };
+        foreach (var gallery in new Gtk.Popover[] { layout_gallery, change_gallery }) {
+            var waiting = new Gtk.Spinner () { spinning = true, halign = Gtk.Align.CENTER, valign = Gtk.Align.CENTER };
+            waiting.set_size_request (500, 300);
+            gallery.child = waiting;
+        }
         change_gallery.show.connect (() => build_layout_gallery.begin ());
         layout_button.add_css_class ("flat");
         layout_button.update_property (Gtk.AccessibleProperty.LABEL, _("New Slide with Layout"), -1);
@@ -307,6 +312,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             sorter.translate_coordinates (slide_popover.get_parent (), x, y, out px, out py);
             slide_popover.pointing_to = { (int) px, (int) py, 1, 1 };
             slide_popover.popup ();
+                slide_popover.present ();
         });
         sorter.add_controller (right_click);
         OculusCraft.Style.add_context_menu_keys (sorter, () => {
@@ -315,6 +321,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             if (row != null && row.compute_bounds (slide_popover.get_parent (), out bounds)) {
                 slide_popover.pointing_to = { (int) bounds.get_x (), (int) bounds.get_y (), (int) bounds.get_width (), (int) bounds.get_height () };
                 slide_popover.popup ();
+                slide_popover.present ();
             }
         });
         sorter.row_selected.connect ((row) => {
@@ -760,6 +767,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         }
         slide_view.show_slide (0);
         update_status ();
+        yield load_layouts ();
     }
 
     private static Gtk.Button history_button (string icon, string action, string label) {
@@ -932,9 +940,13 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
     // A picture gallery of the layouts: each is a slide of that layout, drawn by the engine on a scratch deck, so
     // Picture with Caption and the other picture and content layouts show what they hold before one is chosen.
     private async void build_layout_gallery () {
-        if (gallery_built_for == layout_names && layout_names != "") {
+        if (layout_names == "") {
+            yield load_layouts ();
+        }
+        if (layout_names == "" || gallery_built_for == layout_names || gallery_building) {
             return;
         }
+        gallery_building = true;
         var names = layout_names.split ("\n");
         var preview = new Engine.Session ();
         var made = yield preview.new_deck (null);
@@ -951,7 +963,8 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
                 }
             }
             for (int i = 0; i < order.length; i++) {
-                var rendered = yield preview.render (i + 1, 0.22);
+                // The editor's view: empty placeholders show their outlines and prompts, which is what tells layouts apart.
+                var rendered = yield preview.render (i + 1, 0.22, true);
                 if (rendered != null) {
                     drawn.insert (order[i], rendered.texture);
                 }
@@ -961,7 +974,10 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         fill_gallery (layout_gallery, true);
         fill_gallery (change_gallery, false);
         gallery_built_for = layout_names;
+        gallery_building = false;
     }
+
+    private bool gallery_building = false;
 
     private HashTable<string, Gdk.Texture> gallery_textures = new HashTable<string, Gdk.Texture> (str_hash, str_equal);
     /** The gallery for changing the selected slide's layout (test access). */
@@ -1006,9 +1022,12 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             gallery_count++;
         }
         popover.child = new Gtk.ScrolledWindow () {
-            child = grid, min_content_width = 500, max_content_height = 440, propagate_natural_height = true,
-            hscrollbar_policy = Gtk.PolicyType.NEVER
+            child = grid, min_content_width = 500, min_content_height = 320, max_content_height = 440,
+            propagate_natural_height = true, hscrollbar_policy = Gtk.PolicyType.NEVER
         };
+        if (popover.visible) {
+            popover.present ();
+        }
     }
 
     /** Opens the layout gallery for the selected slide, beside its row in the sorter. */
@@ -1022,6 +1041,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             change_gallery.pointing_to = { (int) bounds.get_x (), (int) bounds.get_y (), (int) bounds.get_width (), (int) bounds.get_height () };
         }
         change_gallery.popup ();
+        change_gallery.present ();
     }
 
     // Fills the layout menus from the presentation's master.
@@ -1061,6 +1081,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             for_set.set_action_and_target_value ("win.slide-layout", new Variant.string (name));
             layout_set_menu.append_item (for_set);
         }
+        build_layout_gallery.begin ();
     }
 
     /** Links the selected text or shape to a web address (`url`) or to slide `slide` (0-based, when `url` is null). */

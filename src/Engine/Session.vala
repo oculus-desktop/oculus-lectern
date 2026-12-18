@@ -33,7 +33,12 @@ public class Lectern.Engine.Session : OculusCraft.EngineSession {
     }
 
     public Session () {
-        base ("lectern-engine", () => new Handle ());
+        base ("lectern-engine", create_handle);
+    }
+
+    // Static, so it holds no reference to the session: a lambda here would capture `this` before it exists.
+    private static Object create_handle () {
+        return new Handle ();
     }
 
     private async void on_engine (owned JobFunc func) {

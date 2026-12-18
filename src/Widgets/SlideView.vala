@@ -406,6 +406,7 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
     private void open_context_menu (double x, double y) {
         context_menu.pointing_to = { (int) x, (int) y, 1, 1 };
         context_menu.popup ();
+        context_menu.present ();
     }
 
     public override void dispose () {
@@ -581,6 +582,10 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
 
     public override void size_allocate (int width, int height, int baseline) {
         base.size_allocate (width, height, baseline);
+        // A popover's parent lays it out; without this the context menu is clipped.
+        if (context_menu != null) {
+            context_menu.present ();
+        }
         update_percent ();
         schedule_render ();
     }
