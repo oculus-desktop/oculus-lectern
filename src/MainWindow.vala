@@ -17,6 +17,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
     private Gtk.Stack stack = new Gtk.Stack ();
     private OculusCraft.StatusBar status_bar = new OculusCraft.StatusBar ();
     private Gtk.PopoverMenu slide_popover_ref;
+    private Gtk.ScrolledWindow sorter_scroller;
     private bool loading_notes = false;
     private int notes_index = -1;
     private uint notes_id = 0;
@@ -81,6 +82,9 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
     }
 
     public override void dispose () {
+        if (change_gallery != null && change_gallery.get_parent () != null) {
+            change_gallery.unparent ();
+        }
         if (slide_popover_ref != null) {
             slide_popover_ref.unparent ();
             slide_popover_ref = null;
@@ -167,6 +171,8 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             tooltip_text = _("New Slide with Layout")
         };
         layout_gallery.show.connect (() => build_layout_gallery.begin ());
+        change_gallery = new Gtk.Popover () { position = Gtk.PositionType.RIGHT };
+        change_gallery.show.connect (() => build_layout_gallery.begin ());
         layout_button.add_css_class ("flat");
         layout_button.update_property (Gtk.AccessibleProperty.LABEL, _("New Slide with Layout"), -1);
         header.pack_start (layout_button);
@@ -276,7 +282,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         sorter.update_property (Gtk.AccessibleProperty.LABEL, _("Slides"), -1);
         var slide_menu = new Menu ();
         slide_menu.append (_("New Slide"), "win.new-slide");
-        slide_menu.append_submenu (_("Layout"), layout_set_menu);
+        slide_menu.append (_("Change Layout…"), "win.change-layout");
         slide_menu.append (_("Duplicate Slide"), "win.duplicate-slide");
         slide_menu.append (_("Delete Slide"), "win.delete-slide");
         var order_menu = new Menu ();
@@ -312,12 +318,13 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
                 finder.follow (row.get_index ());
             }
         });
-        var sorter_scroller = new Gtk.ScrolledWindow () {
+        sorter_scroller = new Gtk.ScrolledWindow () {
             child = sorter,
             hscrollbar_policy = Gtk.PolicyType.NEVER,
             width_request = 190
         };
         slide_popover_ref.set_parent (sorter_scroller);
+        change_gallery.set_parent (sorter_scroller);
 
         finder = new DeckFinder ((index) => {
             var row = sorter.get_row_at_index (index);
@@ -436,6 +443,11 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             action.activate.connect (() => slide_operation.begin (entry));
             add_action (action);
         }
+
+        var change_layout = new SimpleAction ("change-layout", null);
+        change_layout.set_enabled (false);
+        change_layout.activate.connect (() => show_change_layout ());
+        add_action (change_layout);
 
         foreach (var entry in new string[] { "new-slide-layout", "slide-layout" }) {
             var action = new SimpleAction (entry, VariantType.STRING);
@@ -690,7 +702,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         animation_button.sensitive = true;
         shape_button.sensitive = true;
         comments_button.sensitive = true;
-        foreach (var entry in new string[] { "save", "save-as", "export-pdf", "print", "new-slide", "duplicate-slide", "delete-slide", "move-slide-up", "move-slide-down", "insert", "diagram", "edit-diagram", "decorative-text", "chart-data", "link", "remove-link", "spelling", "thesaurus", "new-slide-layout", "slide-layout", "present", "present-current" }) {
+        foreach (var entry in new string[] { "save", "save-as", "export-pdf", "print", "new-slide", "duplicate-slide", "delete-slide", "move-slide-up", "move-slide-down", "insert", "diagram", "edit-diagram", "decorative-text", "chart-data", "link", "remove-link", "spelling", "thesaurus", "new-slide-layout", "slide-layout", "change-layout", "present", "present-current" }) {
             ((SimpleAction) lookup_action (entry)).set_enabled (true);
         }
         slide_total = state != null ? (int) state.get_int_member ("slides") : 0;
@@ -886,6 +898,20 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
                 }
             }
         }
+        gallery_textures = drawn;
+        fill_gallery (layout_gallery, true);
+        fill_gallery (change_gallery, false);
+        gallery_built_for = layout_names;
+    }
+
+    private HashTable<string, Gdk.Texture> gallery_textures = new HashTable<string, Gdk.Texture> (str_hash, str_equal);
+    /** The gallery for changing the selected slide's layout (test access). */
+    public Gtk.Popover change_gallery;
+
+    // The gallery's contents: new slides when `create`, else the layout of the selected slide.
+    private void fill_gallery (Gtk.Popover popover, bool create) {
+        var names = layout_names.split ("\n");
+        var drawn = gallery_textures;
         var grid = new Gtk.FlowBox () {
             selection_mode = Gtk.SelectionMode.NONE,
             max_children_per_line = 3,
@@ -914,17 +940,29 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             button.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
             var layout_name = name;
             button.clicked.connect (() => {
-                layout_gallery.popdown ();
-                apply_layout.begin (true, layout_name);
+                popover.popdown ();
+                apply_layout.begin (create, layout_name);
             });
             grid.append (button);
             gallery_count++;
         }
-        layout_gallery.child = new Gtk.ScrolledWindow () {
+        popover.child = new Gtk.ScrolledWindow () {
             child = grid, min_content_width = 500, max_content_height = 440, propagate_natural_height = true,
             hscrollbar_policy = Gtk.PolicyType.NEVER
         };
-        gallery_built_for = layout_names;
+    }
+
+    /** Opens the layout gallery for the selected slide, beside its row in the sorter. */
+    private void show_change_layout () {
+        var row = sorter.get_selected_row ();
+        if (row == null) {
+            return;
+        }
+        Graphene.Rect bounds;
+        if (row.compute_bounds (sorter_scroller, out bounds)) {
+            change_gallery.pointing_to = { (int) bounds.get_x (), (int) bounds.get_y (), (int) bounds.get_width (), (int) bounds.get_height () };
+        }
+        change_gallery.popup ();
     }
 
     // Fills the layout menus from the presentation's master.

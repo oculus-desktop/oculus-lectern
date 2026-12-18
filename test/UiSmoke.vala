@@ -274,6 +274,10 @@ private async void drive (Lectern.Application app) {
         assert (window.gallery_count > 0);
         assert (window.gallery_count == window.layout_names.strip ().split ("\n").length);
         window.layout_gallery.popdown ();
+        window.activate_action ("change-layout", null);
+        yield settle (1500);
+        assert (window.change_gallery.visible);
+        window.change_gallery.popdown ();
     }
 
     // New: a window that already has a deck starts the new one in another window; templates are listed.
