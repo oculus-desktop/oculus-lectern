@@ -160,11 +160,13 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         };
         new_slide_button.update_property (Gtk.AccessibleProperty.LABEL, _("New Slide"), -1);
         header.pack_start (new_slide_button);
+        layout_gallery = new Gtk.Popover ();
         var layout_button = new Gtk.MenuButton () {
             icon_name = "pan-down-symbolic",
-            menu_model = layout_new_menu,
+            popover = layout_gallery,
             tooltip_text = _("New Slide with Layout")
         };
+        layout_gallery.show.connect (() => build_layout_gallery.begin ());
         layout_button.add_css_class ("flat");
         layout_button.update_property (Gtk.AccessibleProperty.LABEL, _("New Slide with Layout"), -1);
         header.pack_start (layout_button);
@@ -850,6 +852,80 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
     private Menu layout_set_menu = new Menu ();
     /** Layout names of the open presentation, one per line (test access). */
     public string layout_names = "";
+    /** The "New Slide with Layout" gallery (test access). */
+    public Gtk.Popover layout_gallery;
+    private string gallery_built_for = "";
+    /** Number of layouts shown in the gallery (test access). */
+    public int gallery_count = 0;
+
+    // A picture gallery of the layouts: each is a slide of that layout, drawn by the engine on a scratch deck, so
+    // Picture with Caption and the other picture and content layouts show what they hold before one is chosen.
+    private async void build_layout_gallery () {
+        if (gallery_built_for == layout_names && layout_names != "") {
+            return;
+        }
+        var names = layout_names.split ("\n");
+        var preview = new Engine.Session ();
+        var made = yield preview.new_deck (null);
+        var drawn = new HashTable<string, Gdk.Texture> (str_hash, str_equal);
+        if (made.ok) {
+            var order = new string[0];
+            foreach (var name in names) {
+                if (name == "") {
+                    continue;
+                }
+                var added = yield preview.execute ("slide.new", params_json ("layout", name));
+                if (added.ok) {
+                    order += name;
+                }
+            }
+            for (int i = 0; i < order.length; i++) {
+                var rendered = yield preview.render (i + 1, 0.22);
+                if (rendered != null) {
+                    drawn.insert (order[i], rendered.texture);
+                }
+            }
+        }
+        var grid = new Gtk.FlowBox () {
+            selection_mode = Gtk.SelectionMode.NONE,
+            max_children_per_line = 3,
+            min_children_per_line = 2,
+            homogeneous = true,
+            activate_on_single_click = true,
+            row_spacing = 6,
+            column_spacing = 6
+        };
+        gallery_count = 0;
+        foreach (var name in names) {
+            if (name == "") {
+                continue;
+            }
+            var cell = new Gtk.Box (Gtk.Orientation.VERTICAL, 4) { margin_top = 4, margin_bottom = 4, margin_start = 4, margin_end = 4 };
+            if (drawn.contains (name)) {
+                var picture = new Gtk.Picture.for_paintable (drawn.lookup (name)) {
+                    content_fit = Gtk.ContentFit.CONTAIN, can_shrink = true, width_request = 150, height_request = 84
+                };
+                picture.add_css_class ("lectern-slide");
+                cell.append (picture);
+            }
+            cell.append (new Gtk.Label (name) { ellipsize = Pango.EllipsizeMode.END, max_width_chars = 18 });
+            var button = new Gtk.Button () { child = cell, tooltip_text = name };
+            button.add_css_class ("flat");
+            button.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+            var layout_name = name;
+            button.clicked.connect (() => {
+                layout_gallery.popdown ();
+                apply_layout.begin (true, layout_name);
+            });
+            grid.append (button);
+            gallery_count++;
+        }
+        layout_gallery.child = new Gtk.ScrolledWindow () {
+            child = grid, min_content_width = 500, max_content_height = 440, propagate_natural_height = true,
+            hscrollbar_policy = Gtk.PolicyType.NEVER
+        };
+        gallery_built_for = layout_names;
+    }
 
     // Fills the layout menus from the presentation's master.
     private async void load_layouts () {
