@@ -144,16 +144,18 @@ public class Lectern.DesignPopover : Gtk.Popover {
             var t = list.get_object_element (i);
             var name = t.get_string_member ("name");
             var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-            var label = new Gtk.Label (name) { xalign = 0, hexpand = true };
+            // The engine's default theme is named after the engine; call it what it is.
+            var shown = name == "DeckCraft" ? _("Default") : name;
+            var label = new Gtk.Label (shown) { xalign = 0, hexpand = true };
             if (name == current_theme) {
                 label.add_css_class ("accent");
                 label.add_css_class ("heading");
             }
             row.append (label);
             row.append (swatch (t.get_array_member ("colors"), 6));
-            var button = new Gtk.Button () { child = row, tooltip_text = name };
+            var button = new Gtk.Button () { child = row, tooltip_text = shown };
             button.add_css_class ("flat");
-            button.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+            button.update_property (Gtk.AccessibleProperty.LABEL, shown, -1);
             button.clicked.connect (() => apply.begin ("design.theme", "{\"name\":%s}".printf (Json.to_string (new Json.Node.alloc ().init_string (name), false))));
             themes.append (button);
         }
