@@ -99,5 +99,15 @@ fn overlay(doc: &deckcraft_engine::DocState) -> Value {
             json!([x.x + x.w / 2.0, x.y + x.h / 2.0])
         })
         .collect();
-    json!({ "boxes": boxes, "caret": caret, "rotate": rotate, "pictures": pictures, "highlight": highlight })
+    // Tables, by their boxes: a right click there first puts the caret in the cell.
+    let tables: Vec<Value> = doc
+        .shapes()
+        .iter()
+        .filter(|shape| matches!(shape.kind, deckcraft_model::ShapeKind::Table(_)))
+        .map(|shape| {
+            let x = deckcraft_engine::cmd::xfrm_of(&doc.doc, &doc.selection, shape);
+            json!([x.x, x.y, x.w, x.h])
+        })
+        .collect();
+    json!({ "boxes": boxes, "caret": caret, "rotate": rotate, "pictures": pictures, "highlight": highlight, "tables": tables })
 }

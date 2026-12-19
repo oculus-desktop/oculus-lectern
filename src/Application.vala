@@ -41,8 +41,10 @@ public class Lectern.Application : OculusCraft.Application {
         set_accels_for_action ("win.thesaurus", { "<Shift>F7" });
         set_accels_for_action ("win.present", { "F5" });
         set_accels_for_action ("win.present-current", { "<Shift>F5" });
-        set_accels_for_action ("win.new-slide", { "<Control><Shift>n" });
-        set_accels_for_action ("win.duplicate-slide", { "<Control><Shift>d" });
+        set_accels_for_action ("win.present-presenter", { "<Alt>F5" });
+        set_accels_for_action ("win.replace", { "<Control>h" });
+        set_accels_for_action ("win.new-slide", { "<Control>m", "<Control><Shift>n" });
+        set_accels_for_action ("win.duplicate-slide", { "<Control>d", "<Control><Shift>d" });
         set_accels_for_action ("win.undo", { "<Control>z" });
         set_accels_for_action ("win.redo", { "<Control><Shift>z", "<Control>y" });
         set_accels_for_action ("win.new", { "<Control>n" });

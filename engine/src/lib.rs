@@ -61,12 +61,11 @@ pub extern "C" fn lc_version() -> *const c_char {
     c"0.1.0".as_ptr()
 }
 
-/// A new session holding one blank presentation, or NULL on failure.
+/// A new session with no presentation yet (see `lc_session_new_deck` and `lc_session_open`), or NULL on failure.
 #[unsafe(no_mangle)]
 pub extern "C" fn lc_session_new() -> *mut LcSession {
     std::panic::catch_unwind(|| {
-        let mut session = Session::new();
-        let _ = session.execute("file.new", &Value::Null);
+        let session = Session::new();
         Box::into_raw(Box::new(LcSession { session, slot: Slot::default(), show: None }))
     })
     .unwrap_or(std::ptr::null_mut())
@@ -344,12 +343,14 @@ mod tests {
     }
 
     #[test]
-    fn a_new_session_has_a_blank_slide_that_renders() {
+    fn a_new_deck_has_a_blank_slide_that_renders() {
         unsafe {
             let s = lc_session_new();
             assert!(!s.is_null());
+            assert_eq!(lc_session_slide_count(s), -1, "a new session holds no presentation");
+            assert_eq!(lc_session_new_deck(s, std::ptr::null()), LC_OK);
             let count = lc_session_slide_count(s);
-            assert!(count >= 0, "a new session holds a presentation");
+            assert!(count >= 0);
             let (mut w, mut h) = (0.0, 0.0);
             assert_eq!(lc_session_slide_size(s, &mut w, &mut h), LC_OK);
             assert_eq!((w, h), (960.0, 540.0));
@@ -370,6 +371,7 @@ mod tests {
     fn commands_run_and_state_follows() {
         unsafe {
             let s = lc_session_new();
+            assert_eq!(lc_session_new_deck(s, std::ptr::null()), LC_OK);
             let before = lc_session_slide_count(s);
             assert_eq!(lc_session_run(s, cs("slide.new").as_ptr(), cs(r#"{"layout":"titleOnly","title":"Hello"}"#).as_ptr()), LC_OK);
             assert_eq!(lc_session_slide_count(s), before + 1);
@@ -398,6 +400,7 @@ mod tests {
             let huge = LcRenderRequest { slide: 0, scale: 16.0, edit: 0, offset_x: 0.0, offset_y: 0.0, width: 100_000, height: 100_000 };
             assert!(lc_session_render(s, &huge).is_null());
             // Still usable afterwards.
+            assert_eq!(lc_session_new_deck(s, std::ptr::null()), LC_OK);
             assert!(lc_session_slide_count(s) >= 0);
             assert!(lc_session_state(std::ptr::null_mut()).is_null());
             assert_eq!(lc_session_slide_count(std::ptr::null_mut()), -1);

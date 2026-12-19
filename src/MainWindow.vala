@@ -135,6 +135,8 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         slide_view = new SlideView (session);
         slide_view.zoom_changed.connect ((percent) => status_bar.zoom.percent = percent);
         slide_view.edited.connect (on_edited);
+        slide_view.next_placeholder.connect (() => edit_next_placeholder.begin ());
+        slide_view.structure_changed.connect ((state) => sync_sorter.begin (state));
         slide_view.picture_requested.connect ((x, y) => insert_into_placeholder.begin (x, y));
 
         var new_button = new Gtk.Button.from_icon_name ("document-new") {
@@ -180,6 +182,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         edit_menu.append (_("Paste"), "win.paste");
         menu.append_section (null, edit_menu);
         view_menu.append (_("Find…"), "win.find");
+        view_menu.append (_("Find and Replace…"), "win.replace");
         view_menu.append (_("Check Spelling…"), "win.spelling");
         view_menu.append (_("Thesaurus…"), "win.thesaurus");
         view_menu.append (_("Speaker Notes"), "win.show-notes");
@@ -232,7 +235,12 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         var insert_menu = new Menu ();
         insert_menu.append (_("Text Box"), "win.insert::textBox");
         insert_menu.append (_("Picture…"), "win.insert::picture");
-        insert_menu.append (_("Table"), "win.insert::table");
+        // The grid picks the size in one click, as in PowerPoint's Insert > Table.
+        var table_menu = new Menu ();
+        var grid_item = new MenuItem (null, null);
+        grid_item.set_attribute_value ("custom", new Variant.string ("table-grid"));
+        table_menu.append_item (grid_item);
+        insert_menu.append_submenu (_("Table"), table_menu);
         insert_menu.append (_("Link…"), "win.link");
         insert_menu.append (_("Remove Link"), "win.remove-link");
         insert_menu.append (_("Diagram…"), "win.diagram");
@@ -258,6 +266,8 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             tooltip_text = _("Insert a text box, shape or table")
         };
         header.pack_start (insert_button);
+        var insert_popover = (Gtk.PopoverMenu) insert_button.popover;
+        insert_popover.add_child (table_grid (insert_popover), "table-grid");
         design_popover = new DesignPopover (session);
         design_popover.applied.connect ((state) => {
             on_edited (state);
@@ -312,7 +322,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         comments_popover = new CommentsPopover (session);
         comments_popover.changed.connect ((state) => on_edited (state));
         comments_button = new Gtk.MenuButton () {
-            icon_name = "mail-unread-symbolic",
+            icon_name = "lectern-comment-symbolic",
             popover = comments_popover,
             sensitive = false,
             tooltip_text = _("Comments on this slide")
@@ -349,6 +359,9 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
                 slide_popover.present ();
         });
         sorter.add_controller (right_click);
+        var sorter_keys = new Gtk.EventControllerKey ();
+        sorter_keys.key_pressed.connect (on_sorter_key);
+        sorter.add_controller (sorter_keys);
         OculusCraft.Style.add_context_menu_keys (sorter, () => {
             var row = sorter.get_selected_row ();
             Graphene.Rect bounds;
@@ -371,6 +384,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
                 update_status ();
                 show_notes (row.get_index ());
                 finder.follow (row.get_index ());
+                scroll_to_row (row);
             }
         });
         sorter_scroller = new Gtk.ScrolledWindow () {
@@ -381,11 +395,12 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         slide_popover_ref.set_parent (sorter_scroller);
         change_gallery.set_parent (sorter_scroller);
 
-        finder = new DeckFinder ((index) => {
-            var row = sorter.get_row_at_index (index);
-            if (row != null) {
-                sorter.select_row (row);
-            }
+        finder = new DeckFinder (session);
+        finder.found.connect ((hit) => show_hit.begin (hit));
+        finder.changed.connect ((state) => {
+            on_edited (state);
+            slide_view.refresh ();
+            sync_sorter.begin (state);
         });
         find_bar = new OculusCraft.FindBar (finder);
 
@@ -410,7 +425,21 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         format_bar.command.connect ((name, params_json) => run_format.begin (name, params_json));
         format_bar.done.connect (() => slide_view.grab_focus ());
         stage.append (format_bar);
-        stage.append (slide_view);
+        // Scroll bars show only when the slide is zoomed past the view.
+        var canvas_grid = new Gtk.Grid ();
+        slide_view.hexpand = true;
+        canvas_grid.attach (slide_view, 0, 0);
+        var across = new Gtk.Scrollbar (Gtk.Orientation.HORIZONTAL, slide_view.hadjustment) { visible = false };
+        var down = new Gtk.Scrollbar (Gtk.Orientation.VERTICAL, slide_view.vadjustment) { visible = false };
+        slide_view.hadjustment.changed.connect (() => {
+            across.visible = slide_view.hadjustment.upper > slide_view.hadjustment.page_size;
+        });
+        slide_view.vadjustment.changed.connect (() => {
+            down.visible = slide_view.vadjustment.upper > slide_view.vadjustment.page_size;
+        });
+        canvas_grid.attach (down, 1, 0);
+        canvas_grid.attach (across, 0, 1);
+        stage.append (canvas_grid);
         stage.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
         stage.append (notes_revealer);
 
@@ -500,10 +529,10 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         }
 
         var cut = new SimpleAction ("cut", null);
-        cut.activate.connect (() => slide_view.copy.begin (true));
+        cut.activate.connect (() => clipboard (true));
         add_action (cut);
         var copy = new SimpleAction ("copy", null);
-        copy.activate.connect (() => slide_view.copy.begin (false));
+        copy.activate.connect (() => clipboard (false));
         add_action (copy);
         var paste = new SimpleAction ("paste", null);
         paste.activate.connect (() => slide_view.paste.begin ());
@@ -536,6 +565,19 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         insert.set_enabled (false);
         insert.activate.connect ((parameter) => insert_object.begin (parameter.get_string ()));
         add_action (insert);
+
+        var replace = new SimpleAction ("replace", null);
+        replace.activate.connect (() => find_bar.show_bar (true));
+        add_action (replace);
+
+        var presenter_show = new SimpleAction ("present-presenter", null);
+        presenter_show.set_enabled (false);
+        presenter_show.activate.connect (() => present_with_presenter ());
+        add_action (presenter_show);
+
+        var table_op = new SimpleAction ("table", VariantType.STRING);
+        table_op.activate.connect ((parameter) => run_format.begin ("table." + parameter.get_string (), "{}"));
+        add_action (table_op);
 
         var spelling = new SimpleAction ("spelling", null);
         spelling.set_enabled (false);
@@ -605,6 +647,161 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         var previous = new SimpleAction ("previous-slide", null);
         previous.activate.connect (() => step (-1));
         add_action (previous);
+    }
+
+    // Keeps the slide on show in view in the list.
+    private void scroll_to_row (Gtk.ListBoxRow row) {
+        Idle.add (() => {
+            var viewport = sorter_scroller.child as Gtk.Viewport;
+            if (viewport != null && row.get_parent () == sorter) {
+                viewport.scroll_to (row, null);
+            }
+            return Source.REMOVE;
+        });
+    }
+
+    // Cut and Copy take the slides when the slide list has the keyboard, else what is selected on the slide.
+    private void clipboard (bool cut) {
+        var focus = get_focus ();
+        if (focus != null && (focus == sorter || focus.is_ancestor (sorter))) {
+            slide_view.copy_slides.begin (cut);
+        } else {
+            slide_view.copy.begin (cut);
+        }
+    }
+
+    private bool on_sorter_key (uint keyval, uint keycode, Gdk.ModifierType state) {
+        if (!has_deck) {
+            return false;
+        }
+        if ((state & Gdk.ModifierType.CONTROL_MASK) != 0) {
+            switch (Gdk.keyval_to_lower (keyval)) {
+                case Gdk.Key.c: slide_view.copy_slides.begin (false); return true;
+                case Gdk.Key.x: slide_view.copy_slides.begin (true); return true;
+                case Gdk.Key.v: slide_view.paste.begin (); return true;
+                default: return false;
+            }
+        }
+        switch (keyval) {
+            case Gdk.Key.Delete:
+            case Gdk.Key.KP_Delete:
+            case Gdk.Key.BackSpace:
+                activate_action ("delete-slide", null);
+                return true;
+            case Gdk.Key.Return:
+            case Gdk.Key.KP_Enter:
+                activate_action ("new-slide", null);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // Ctrl+Enter: on to the next placeholder of the slide, and after the last one to a new slide, as in PowerPoint.
+    private async void edit_next_placeholder () {
+        if (yield edit_placeholder_after (selected_shape)) {
+            return;
+        }
+        yield slide_operation ("new-slide");
+        yield edit_placeholder_after (-1);
+    }
+
+    private async Json.Array? slide_shapes () {
+        var result = yield session.execute ("slide.inspect", "{}");
+        if (!result.ok || result.result == null) {
+            return null;
+        }
+        var root = parse_object (result.result);
+        return root != null ? root.get_array_member ("shapes") : null;
+    }
+
+    private async bool edit_placeholder_after (int64 id) {
+        var shapes = yield slide_shapes ();
+        var passed = id < 0;
+        for (int i = 0; shapes != null && i < shapes.get_length (); i++) {
+            var shape = shapes.get_object_element (i);
+            var kind = shape.get_string_member_with_default ("placeholder", "");
+            if (kind == "" || kind == "dt" || kind == "ftr" || kind == "sldNum" || kind == "pic"
+                || shape.has_member ("table") || shape.has_member ("chart") || shape.has_member ("media")) {
+                continue;
+            }
+            var here = shape.get_int_member ("id");
+            if (passed) {
+                var result = yield session.execute ("text.edit", "{\"id\":%lld}".printf (here));
+                on_edited (result.state);
+                slide_view.refresh ();
+                slide_view.grab_focus ();
+                return result.ok;
+            }
+            passed = here == id;
+        }
+        return false;
+    }
+
+    // Selects a match of Find on its slide, so it is seen and can be typed over.
+    private async void show_hit (DeckFinder.Hit hit) {
+        select_slide (hit.slide);
+        if (hit.shape < 0) {
+            Gtk.TextIter start, end;
+            notes_view.buffer.get_iter_at_line_offset (out start, hit.para, hit.start);
+            notes_view.buffer.get_iter_at_line_offset (out end, hit.para, hit.end);
+            notes_view.buffer.select_range (start, end);
+            notes_view.scroll_to_iter (start, 0.1, false, 0, 0);
+            return;
+        }
+        var cell = hit.row >= 0 ? ",\"cell\":[%d,%d]".printf (hit.row, hit.col) : "";
+        yield session.execute ("text.edit", "{\"id\":%lld,\"at\":[%d,%d]%s}".printf (hit.shape, hit.para, hit.start, cell));
+        var result = yield session.execute ("text.select",
+            "{\"anchor\":[%d,%d],\"caret\":[%d,%d]}".printf (hit.para, hit.start, hit.para, hit.end));
+        on_edited (result.state);
+        slide_view.refresh ();
+    }
+
+    // The grid under Insert > Table: the pointer marks the size and a click inserts it.
+    private Gtk.Widget table_grid (Gtk.Popover popover) {
+        var row_count = 8;
+        var col_count = 10;
+        var grid = new Gtk.Grid () { row_spacing = 2, column_spacing = 2 };
+        var size = new Gtk.Label (_("Insert Table"));
+        Gtk.Button[] cells = {};
+        for (int r = 0; r < row_count; r++) {
+            for (int c = 0; c < col_count; c++) {
+                var cell = new Gtk.Button () { width_request = 18, height_request = 18, css_classes = { "lectern-table-cell" } };
+                var name = _("%d × %d table").printf (c + 1, r + 1);
+                cell.tooltip_text = name;
+                cell.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+                var rows = r + 1;
+                var cols = c + 1;
+                cell.clicked.connect (() => {
+                    popover.popdown ();
+                    activate_action ("insert", new Variant.string ("table:%d:%d".printf (rows, cols)));
+                });
+                grid.attach (cell, c, r);
+                cells += cell;
+            }
+        }
+        for (int i = 0; i < cells.length; i++) {
+            var index = i;
+            var hover = new Gtk.EventControllerMotion ();
+            hover.enter.connect (() => {
+                var row = index / col_count;
+                var col = index % col_count;
+                for (int j = 0; j < row_count * col_count; j++) {
+                    var button = (Gtk.Button) grid.get_child_at (j % col_count, j / col_count);
+                    if (j / col_count <= row && j % col_count <= col) {
+                        button.add_css_class ("marked");
+                    } else {
+                        button.remove_css_class ("marked");
+                    }
+                }
+                size.label = _("%d × %d table").printf (col + 1, row + 1);
+            });
+            cells[i].add_controller (hover);
+        }
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 6) { margin_start = 6, margin_end = 6, margin_bottom = 6 };
+        box.append (size);
+        box.append (grid);
+        return box;
     }
 
     private void step (int delta) {
@@ -755,6 +952,10 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             return;
         }
         slide_view.set_overlay (state);
+        if (state.has_member ("selectedShapes")) {
+            var selected = state.get_array_member ("selectedShapes");
+            selected_shape = selected.get_length () > 0 ? selected.get_int_element (0) : -1;
+        }
         deck_dirty = state.has_member ("dirty") && state.get_boolean_member ("dirty");
         deck_revision = state.has_member ("revision") ? state.get_int_member ("revision") : deck_revision;
         deck_path = state.has_member ("path") && !state.get_null_member ("path") ? state.get_string_member ("path") : null;
@@ -774,7 +975,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         animation_button.sensitive = true;
         shape_button.sensitive = true;
         comments_button.sensitive = true;
-        foreach (var entry in new string[] { "save", "save-as", "export-pdf", "print", "new-slide", "duplicate-slide", "delete-slide", "move-slide-up", "move-slide-down", "insert", "diagram", "edit-diagram", "decorative-text", "chart-data", "link", "remove-link", "spelling", "thesaurus", "new-slide-layout", "slide-layout", "change-layout", "present", "present-current" }) {
+        foreach (var entry in new string[] { "save", "save-as", "export-pdf", "print", "new-slide", "duplicate-slide", "delete-slide", "move-slide-up", "move-slide-down", "insert", "diagram", "edit-diagram", "decorative-text", "chart-data", "link", "remove-link", "spelling", "thesaurus", "new-slide-layout", "slide-layout", "change-layout", "present", "present-current", "present-presenter" }) {
             ((SimpleAction) lookup_action (entry)).set_enabled (true);
         }
         slide_total = state != null ? (int) state.get_int_member ("slides") : 0;
@@ -803,7 +1004,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             sorter.append (make_row (i, size));
         }
         slide_texts = yield session.slide_texts ();
-        finder.set_texts (slide_texts);
+        finder.reset ();
         notes_revealer.reveal_child = true;
         stack.visible_child_name = "deck";
         var first = sorter.get_row_at_index (0);
@@ -877,7 +1078,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
     }
 
     private async void thumbnail (Gtk.Picture picture, int index) {
-        var rendered = yield session.render (index, 150.0 / 960.0 * scale_factor);
+        var rendered = yield session.render (index, 150.0 / slide_view.slide_width * scale_factor);
         if (rendered != null) {
             picture.paintable = rendered.texture;
         }
@@ -885,7 +1086,8 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
 
     private void show_notes (int index) {
         var text = index >= 0 && index < slide_texts.length ? slide_texts[index].notes : "";
-        if (notes_view.has_focus && notes_view.buffer.text == text) {
+        // Notes typed a moment ago are not yet in the engine; its older text must not replace them.
+        if (notes_index == index || (notes_view.has_focus && notes_view.buffer.text == text)) {
             return;
         }
         loading_notes = true;
@@ -947,6 +1149,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         }
         var before = deck_revision;
         take_state (state);
+        follow_slide_size (state);
         refresh_format_bar.begin (state);
         update_title ();
         ((SimpleAction) lookup_action ("undo")).set_enabled (state.get_boolean_member ("canUndo"));
@@ -956,6 +1159,25 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             refresh_texts.begin ();
         }
     }
+
+    // Design > Slide Size changes the shape of the canvas and of the slides in the list.
+    private void follow_slide_size (Json.Object state) {
+        if (!state.has_member ("slideWidth") || !state.has_member ("slideHeight")) {
+            return;
+        }
+        var width = state.get_double_member ("slideWidth");
+        var height = state.get_double_member ("slideHeight");
+        if (width <= 0 || height <= 0 || (width == slide_view.slide_width && height == slide_view.slide_height)) {
+            return;
+        }
+        slide_view.slide_width = width;
+        slide_view.slide_height = height;
+        slide_view.refresh ();
+        rebuild_sorter.begin (state, current_slide);
+    }
+
+    // The first selected shape, or -1.
+    private int64 selected_shape = -1;
 
     /** The Design popover and its button (test access). */
     public DesignPopover design_popover;
@@ -1203,8 +1425,10 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             slide_view.refresh ();
         });
         if (!(yield dialog.lookup (word))) {
+            var found = dialog.word;
             dialog.destroy ();
-            toast (_("Select or place the caret in a word to look it up"));
+            toast (found == null ? _("Select or place the caret in a word to look it up")
+                                 : _("No synonyms found for “%s”").printf (found));
             return false;
         }
         thesaurus_dialog = dialog;
@@ -1231,10 +1455,9 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             var shapes = Json.from_string (inspected.result).get_object ().get_array_member ("shapes");
             for (int i = 0; i < shapes.get_length (); i++) {
                 var shape = shapes.get_object_element (i);
-                if (shape.has_member ("chart")) {
+                if (shape.has_member ("chart") && (chart == null || shape.get_int_member ("id") == selected_shape)) {
                     chart = shape.get_object_member ("chart");
                     id = shape.get_int_member ("id");
-                    break;
                 }
             }
         } catch (Error e) {
@@ -1441,19 +1664,54 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         return result.ok;
     }
 
+    private const int DECORATIVE_STYLES = 12;
+
     private void show_decorative_dialog () {
         var text = new Gtk.Entry () { text = _("Your text here"), activates_default = true };
-        var style = new Gtk.SpinButton.with_range (0, 11, 1);
+        var gallery = new Gtk.FlowBox () {
+            selection_mode = Gtk.SelectionMode.SINGLE, max_children_per_line = 3, min_children_per_line = 3, homogeneous = true
+        };
+        gallery.update_property (Gtk.AccessibleProperty.LABEL, _("Style"), -1);
+        for (int i = 0; i < DECORATIVE_STYLES; i++) {
+            var picture = new Gtk.Picture () { width_request = 150, height_request = 56, content_fit = Gtk.ContentFit.CONTAIN };
+            picture.update_property (Gtk.AccessibleProperty.LABEL, _("Style %d").printf (i + 1), -1);
+            gallery.append (picture);
+        }
+        gallery.select_child (gallery.get_child_at_index (0));
+        preview_styles.begin (gallery);
         var form = new OculusCraft.Form ();
         form.row (_("Text"), text);
-        form.row (_("Style"), style);
-        var panel = new OculusCraft.Panel (_("Decorative Text"), form, 380, _("Insert"));
+        form.row (_("Style"), gallery);
+        var panel = new OculusCraft.Panel (_("Decorative Text"), form, 560, _("Insert"));
         panel.applied.connect (() => {
+            var chosen = gallery.get_selected_children ();
             if (text.text.strip () != "") {
-                insert_decorative_text.begin (text.text, (int) style.value);
+                insert_decorative_text.begin (text.text, chosen != null ? chosen.data.get_index () : 0);
             }
         });
         panel.show_over (this);
+    }
+
+    // Each style drawn by the engine on a scratch slide.
+    private async void preview_styles (Gtk.FlowBox gallery) {
+        var preview = new Engine.Session ();
+        var made = yield preview.new_deck (null);
+        if (!made.ok) {
+            return;
+        }
+        // Without the title layout's placeholders only the sample is on the slide.
+        yield preview.execute ("slide.layout", params_json ("layout", "Blank"));
+        for (int i = 0; i < DECORATIVE_STYLES; i++) {
+            var added = yield preview.execute ("insert.wordArt", "{\"text\":\"Abc\",\"style\":%d}".printf (i));
+            if (!added.ok) {
+                continue;
+            }
+            var tile = yield preview.render (0, 0.5, false, null, 140, 95, 200, 80);
+            if (tile != null) {
+                ((Gtk.Picture) gallery.get_child_at_index (i).child).paintable = tile.texture;
+            }
+            yield preview.execute ("edit.undo");
+        }
     }
 
     private void show_preferences () {
@@ -1503,6 +1761,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             }
         });
         panel.show_over (this);
+        address.grab_focus ();
     }
 
     // New slide with a given layout, or a new layout for the selected slide.
@@ -1575,6 +1834,8 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
     private async void rebuild_sorter (Json.Object? state, int select) {
         slide_total = state != null ? (int) state.get_int_member ("slides") : slide_total;
         var size = yield session.slide_size ();
+        var focus = get_focus ();
+        var had_focus = focus != null && (focus == sorter || focus.is_ancestor (sorter));
         sorter.remove_all ();
         for (int i = 0; i < slide_total; i++) {
             sorter.append (make_row (i, size));
@@ -1582,6 +1843,9 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         var target = sorter.get_row_at_index (int.min (select, slide_total - 1));
         if (target != null) {
             sorter.select_row (target);
+            if (had_focus) {
+                target.grab_focus ();
+            }
         }
         slide_view.refresh ();
         yield load_layouts ();
@@ -1631,6 +1895,14 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         show.start (audience ?? here);
     }
 
+    // Alt+F5: the show with the presenter view, whether or not there is a second screen.
+    private void present_with_presenter () {
+        present_show (false);
+        if (show != null) {
+            open_presenter.begin ();
+        }
+    }
+
     /** The presenter view, while the show runs with one. */
     public PresenterView? presenter { get; private set; default = null; }
 
@@ -1677,12 +1949,41 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             return;
         }
         var size = yield session.slide_size ();
-        var big = kind == "table" || kind.has_prefix ("chart:");
+        var table = kind.has_prefix ("table");
+        var rows = 3;
+        var cols = 3;
+        var parts = kind.split (":");
+        if (table && parts.length == 3) {
+            rows = int.parse (parts[1]);
+            cols = int.parse (parts[2]);
+        }
+        var big = table || kind.has_prefix ("chart:");
         var w = big ? 480.0 : 240.0;
-        var h = kind == "table" ? 160.0 : big ? 270.0 : 120.0;
-        var rect = "[%s,%s,%s,%s]".printf (num ((size.width - w) / 2), num ((size.height - h) / 2), num (w), num (h));
+        var h = table ? double.min (rows * 40.0, size.height * 0.8) : big ? 270.0 : 120.0;
+        var x = (size.width - w) / 2;
+        var y = (size.height - h) / 2;
+        // A table or chart takes the place of the slide's empty content placeholder, as in PowerPoint.
+        if (big) {
+            var shapes = yield slide_shapes ();
+            for (int i = 0; shapes != null && i < shapes.get_length (); i++) {
+                var shape = shapes.get_object_element (i);
+                var ph = shape.get_string_member_with_default ("placeholder", "");
+                if ((ph != "obj" && ph != "body" && ph != "tbl" && ph != "chart") || shape.has_member ("text")
+                    || shape.has_member ("table") || shape.has_member ("chart") || shape.has_member ("media")) {
+                    continue;
+                }
+                var box = shape.get_array_member ("box");
+                x = box.get_double_element (0);
+                y = box.get_double_element (1);
+                w = box.get_double_element (2);
+                h = table ? double.min (h, box.get_double_element (3)) : box.get_double_element (3);
+                yield session.execute ("edit.delete", "{\"ids\":[%lld]}".printf (shape.get_int_member ("id")));
+                break;
+            }
+        }
+        var rect = "[%s,%s,%s,%s]".printf (num (x), num (y), num (w), num (h));
         Engine.Session.Result result;
-        switch (kind) {
+        switch (table ? "table" : kind) {
             case "textBox":
                 result = yield session.execute ("insert.textBox", "{\"rect\":%s}".printf (rect));
                 break;
@@ -1693,7 +1994,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
                 result = yield session.execute ("insert.chart", "{\"type\":\"%s\",\"rect\":%s}".printf (kind.substring (6), rect));
                 break;
             case "table":
-                result = yield session.execute ("insert.table", "{\"rows\":3,\"cols\":3,\"rect\":%s}".printf (rect));
+                result = yield session.execute ("insert.table", "{\"rows\":%d,\"cols\":%d,\"rect\":%s}".printf (rows, cols, rect));
                 break;
             default:
                 result = yield session.execute ("shape.insert", "{\"preset\":\"%s\",\"rect\":%s}".printf (kind, rect));
@@ -1702,6 +2003,10 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         on_edited (result.state);
         slide_view.refresh ();
         slide_view.grab_focus ();
+        // A new chart shows its data to be filled in, as in PowerPoint.
+        if (result.ok && kind.has_prefix ("chart:")) {
+            yield edit_chart_data ();
+        }
     }
 
     private static Json.Node picture_params (string path) {
@@ -1792,7 +2097,6 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
 
     private async void update_texts () {
         slide_texts = yield session.slide_texts ();
-        finder.set_texts (slide_texts);
         var row = sorter.get_selected_row ();
         show_notes (row != null ? row.get_index () : 0);
     }
@@ -1808,16 +2112,23 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         grid.section (_("Slide Show"));
         grid.shortcut (_("Start from the First Slide"), "win.present", null);
         grid.shortcut (_("Start from this Slide"), "win.present-current", null);
+        grid.shortcut (_("Start with the Presenter View"), "win.present-presenter", null);
+        grid.shortcut (_("Go to a Slide (during the show)"), null, "Return");
         grid.section (_("Slides"));
         grid.shortcut (_("New Slide"), "win.new-slide", null);
         grid.shortcut (_("Preferences"), "win.preferences", null);
         grid.shortcut (_("Duplicate Slide"), "win.duplicate-slide", null);
         grid.shortcut (_("Delete Slide"), "win.delete-slide", null);
+        grid.shortcut (_("New Slide (in the slide list)"), null, "Return");
+        grid.shortcut (_("Delete Slides (in the slide list)"), null, "Delete");
+        grid.shortcut (_("Cut, Copy and Paste Slides (in the slide list)"), null, "<Control>x <Control>c <Control>v");
         grid.shortcut (_("Slide menu (in the slide list)"), null, "<Shift>F10");
         grid.section (_("On the Slide"));
         grid.shortcut (_("Next Object"), null, "Tab");
         grid.shortcut (_("Leave the Slide"), null, "<Control>Tab");
         grid.shortcut (_("Edit the Object's Text"), null, "Return");
+        grid.shortcut (_("Start or End of the Line"), null, "Home End");
+        grid.shortcut (_("Next Placeholder"), null, "<Control>Return");
         grid.shortcut (_("Cut"), null, "<Control>x");
         grid.shortcut (_("Copy"), null, "<Control>c");
         grid.shortcut (_("Paste"), null, "<Control>v");
@@ -1826,6 +2137,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         grid.shortcut (_("Redo"), "win.redo", null);
         grid.section (_("Find and View"));
         grid.shortcut (_("Find…"), "win.find", null);
+        grid.shortcut (_("Find and Replace…"), "win.replace", null);
         grid.shortcut (_("Zoom In"), "win.zoom-in", null);
         grid.shortcut (_("Zoom Out"), "win.zoom-out", null);
         grid.shortcut (_("Reset Zoom"), "win.zoom-reset", null);

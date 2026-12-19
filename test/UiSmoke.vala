@@ -134,6 +134,30 @@ private async void check_chart_and_history (Lectern.Application app) {
     window.activate_action ("redo", null);
     yield settle (700);
     assert (window.slide_count == 1 && window.sorter_length == 1);
+
+    // Notes typed right after an edit stay: the slide text read back for Find must not replace them.
+    window.activate_action ("insert", new Variant.string ("ellipse"));
+    yield settle (100);
+    window.notes_text = "Typed straight after an edit";
+    yield settle (1500);
+    assert (window.notes_text == "Typed straight after an edit");
+
+    // A table of a chosen size takes the empty content placeholder of its slide.
+    assert ((yield window.engine.execute ("slide.new", "{\"layout\":\"Title and Content\"}")).ok);
+    window.activate_action ("insert", new Variant.string ("table:2:4"));
+    yield settle (900);
+    var made = yield window.engine.execute ("slide.inspect", "{}");
+    var objects = Json.from_string (made.result).get_object ().get_array_member ("shapes");
+    assert (objects.get_length () == 2);
+    var table = objects.get_object_element (1).get_object_member ("table");
+    assert (table.get_int_member ("rows") == 2 && table.get_int_member ("cols") == 4);
+
+    // Find and Replace reaches the slides.
+    var finder = new Lectern.DeckFinder (window.engine);
+    window.notes_text = "colour colour";
+    yield settle (1000);
+    var options = OculusCraft.FindOptions ();
+    assert ((yield finder.replace_match ("colour", "color", options, true)) == "2 replaced");
     window.force_close ();
 }
 
@@ -162,7 +186,10 @@ private async void drive (Lectern.Application app) {
     screenshot (window, "deck");
 
     // Find looks through the slides' text, case-insensitively, and says when there is none.
-    assert ((yield window.find_text ("GOLDEN")) == "1 slide");
+    assert ((yield window.find_text ("GOLDEN")) == "1 of 1");
+    // The match is left selected for typing over; leave the text before going on.
+    yield settle (500);
+    assert ((yield window.engine.execute ("text.exit")).ok);
     assert ((yield window.find_text ("no such words")) == "No matches");
     assert (window.notes_text == "");
     window.notes_text = "Say hello first";

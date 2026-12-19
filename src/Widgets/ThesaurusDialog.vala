@@ -5,6 +5,8 @@ public class Lectern.ThesaurusDialog : Granite.Dialog {
     private Gtk.Box senses_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
     private Gtk.Label heading = new Gtk.Label ("") { xalign = 0 };
 
+    /** The word looked up, null when there was none. */
+    public string? word { get; private set; default = null; }
     /** Synonyms offered (test access). */
     public int synonym_count { get; private set; default = 0; }
     /** A synonym replaced the word; carries the state after it. */
@@ -28,8 +30,8 @@ public class Lectern.ThesaurusDialog : Granite.Dialog {
     }
 
     /** Looks the word up (the word at the caret when `word` is null); false when there is none or no entry. */
-    public async bool lookup (string? word = null) {
-        var target = word;
+    public async bool lookup (string? given = null) {
+        var target = given;
         if (target == null) {
             // The engine knows the word under the caret or in the selection.
             var result = yield session.execute ("review.thesaurus", "{}");
@@ -45,6 +47,7 @@ public class Lectern.ThesaurusDialog : Granite.Dialog {
         if (target == null || target.strip () == "") {
             return false;
         }
+        word = target;
         var senses = thesaurus.lookup (target);
         if (senses.length == 0) {
             return false;

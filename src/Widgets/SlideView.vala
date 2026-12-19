@@ -31,6 +31,26 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
     public signal void zoom_changed (int percent);
     /** An edit gesture or key reached the engine; `state` is the document state afterwards. */
     public signal void edited (Json.Object? state);
+    /** Ctrl+Enter while editing text: on to the next placeholder. */
+    public signal void next_placeholder ();
+    /** A paste or cut may have added or removed slides. */
+    public signal void structure_changed (Json.Object? state);
+
+    /** Scrolling of a slide zoomed past the view; the window puts scroll bars on these. */
+    public Gtk.Adjustment hadjustment { get; private set; default = new Gtk.Adjustment (0, 0, 0, 40, 100, 0); }
+    public Gtk.Adjustment vadjustment { get; private set; default = new Gtk.Adjustment (0, 0, 0, 40, 100, 0); }
+    // Offset of the slide from the centre, in widget pixels.
+    private double pan_x = 0;
+    private double pan_y = 0;
+    private bool syncing_adjustments = false;
+    private bool editing_text = false;
+    private double[] tables = {};
+
+    // Consecutive presses on one spot: 2 selects the word, 3 the paragraph.
+    private int clicks = 0;
+    private uint32 last_press = 0;
+    private double last_press_x = 0;
+    private double last_press_y = 0;
 
     static construct {
         set_accessible_role (Gtk.AccessibleRole.APPLICATION);
@@ -50,8 +70,8 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         focusable = true;
         overflow = Gtk.Overflow.HIDDEN;
 
-        // A drag gesture sends the press and the release (it ends even when the pointer has moved far); a click
-        // gesture adds the double and triple clicks; motion while pressed is the drag itself.
+        // One gesture for press, drag and release. A second or third press on the same spot is a double or triple
+        // click and is sent as that alone, so a plain press never collapses the selection it makes.
         var press = new Gtk.GestureDrag () { button = Gdk.BUTTON_PRIMARY };
         press.drag_begin.connect ((x, y) => {
             grab_focus ();
@@ -61,8 +81,14 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
                 request_picture (spot);
                 return;
             }
+            var count = count_click (x, y, press.get_current_event_time ());
+            var mods = press.get_current_event_state ();
+            if (count > 1) {
+                send_pointer (count == 2 ? "doubleClick" : "tripleClick", x, y, mods);
+                return;
+            }
             pressed = true;
-            send_pointer ("down", x, y, press.get_current_event_state ());
+            send_pointer ("down", x, y, mods);
         });
         press.drag_update.connect ((dx, dy) => {
             double x, y;
@@ -79,14 +105,6 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
             }
         });
         add_controller (press);
-
-        var click = new Gtk.GestureClick () { button = Gdk.BUTTON_PRIMARY };
-        click.pressed.connect ((n, x, y) => {
-            if (n >= 2 && picture_spot_at (x, y) < 0) {
-                send_pointer (n >= 3 ? "tripleClick" : "doubleClick", x, y, click.get_current_event_state ());
-            }
-        });
-        add_controller (click);
 
         var motion = new Gtk.EventControllerMotion ();
         motion.motion.connect ((x, y) => {
@@ -111,16 +129,25 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         var secondary = new Gtk.GestureClick () { button = Gdk.BUTTON_SECONDARY };
         secondary.pressed.connect ((n, x, y) => {
             grab_focus ();
+            // In a table the menu acts on a cell, so the caret goes to the one clicked first.
+            if (table_at (x, y)) {
+                send_pointer ("down", x, y, 0);
+                send_pointer ("up", x, y, 0);
+            }
             send_pointer ("contextClick", x, y, secondary.get_current_event_state ());
             open_context_menu (x, y);
         });
         add_controller (secondary);
         OculusCraft.Style.add_context_menu_keys (this, () => open_context_menu (get_width () / 2.0, get_height () / 2.0));
 
-        var wheel = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.VERTICAL);
+        var wheel = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.BOTH_AXES);
         wheel.scroll.connect ((dx, dy) => {
-            if ((wheel.get_current_event_state () & Gdk.ModifierType.CONTROL_MASK) == 0) {
-                return false;
+            var state = wheel.get_current_event_state ();
+            if ((state & Gdk.ModifierType.CONTROL_MASK) == 0) {
+                if ((state & Gdk.ModifierType.SHIFT_MASK) != 0 && dx == 0) {
+                    return scroll_by (dy * 40, 0);
+                }
+                return scroll_by (dx * 40, dy * 40);
             }
             if (dy < 0) {
                 zoom_in ();
@@ -130,6 +157,8 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
             return true;
         });
         add_controller (wheel);
+        hadjustment.value_changed.connect (on_scrolled);
+        vadjustment.value_changed.connect (on_scrolled);
 
         update_property (Gtk.AccessibleProperty.LABEL, _("Slide"),
                          Gtk.AccessibleProperty.DESCRIPTION, _("Tab selects the next object, Ctrl+Tab leaves the slide."), -1);
@@ -184,10 +213,87 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         drag_busy = false;
     }
 
+    private int count_click (double x, double y, uint32 time) {
+        var settings = Gtk.Settings.get_default ();
+        var near = settings.gtk_double_click_distance;
+        var again = time - last_press <= settings.gtk_double_click_time
+            && Math.fabs (x - last_press_x) <= near && Math.fabs (y - last_press_y) <= near;
+        clicks = again ? clicks % 3 + 1 : 1;
+        last_press = time;
+        last_press_x = x;
+        last_press_y = y;
+        return clicks;
+    }
+
+    // The widget point of the slide's top left corner.
+    private void origin (out double x, out double y) {
+        var scale = effective_scale ();
+        x = (get_width () - slide_width * scale) / 2 - pan_x;
+        y = (get_height () - slide_height * scale) / 2 - pan_y;
+    }
+
     private void to_slide (double x, double y, out double sx, out double sy) {
         var scale = effective_scale ();
-        sx = (x - (get_width () - slide_width * scale) / 2) / scale;
-        sy = (y - (get_height () - slide_height * scale) / 2) / scale;
+        double ox, oy;
+        origin (out ox, out oy);
+        sx = (x - ox) / scale;
+        sy = (y - oy) / scale;
+    }
+
+    private bool table_at (double x, double y) {
+        double sx, sy;
+        to_slide (x, y, out sx, out sy);
+        for (int i = 0; i * 4 + 3 < tables.length; i++) {
+            if (sx >= tables[i * 4] && sx <= tables[i * 4] + tables[i * 4 + 2]
+                && sy >= tables[i * 4 + 1] && sy <= tables[i * 4 + 1] + tables[i * 4 + 3]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private const double PAN_MARGIN = 24;
+
+    // How far the slide can move to either side of the centre.
+    private double pan_limit (double slide_side, int view_side) {
+        return double.max (0, (slide_side * effective_scale () + 2 * PAN_MARGIN - view_side) / 2);
+    }
+
+    private bool scroll_by (double dx, double dy) {
+        var lx = pan_limit (slide_width, get_width ());
+        var ly = pan_limit (slide_height, get_height ());
+        if (lx == 0 && ly == 0) {
+            return false;
+        }
+        pan_x = (pan_x + dx).clamp (-lx, lx);
+        pan_y = (pan_y + dy).clamp (-ly, ly);
+        update_adjustments ();
+        queue_draw ();
+        return true;
+    }
+
+    private void update_adjustments () {
+        var lx = pan_limit (slide_width, get_width ());
+        var ly = pan_limit (slide_height, get_height ());
+        // Zoom to fit always shows the whole slide.
+        if (zoom <= 0) {
+            lx = ly = 0;
+        }
+        pan_x = pan_x.clamp (-lx, lx);
+        pan_y = pan_y.clamp (-ly, ly);
+        syncing_adjustments = true;
+        hadjustment.configure (lx + pan_x, 0, get_width () + 2 * lx, 40, get_width (), get_width ());
+        vadjustment.configure (ly + pan_y, 0, get_height () + 2 * ly, 40, get_height (), get_height ());
+        syncing_adjustments = false;
+    }
+
+    private void on_scrolled () {
+        if (syncing_adjustments) {
+            return;
+        }
+        pan_x = hadjustment.value - (hadjustment.upper - hadjustment.page_size) / 2;
+        pan_y = vadjustment.value - (vadjustment.upper - vadjustment.page_size) / 2;
+        queue_draw ();
     }
 
     // Which empty placeholder's "add picture" button is at this widget point, or -1.
@@ -263,8 +369,8 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
     // Widget coordinates to slide points; the slide is centred, drawn at `effective_scale`.
     private void send_pointer (string kind, double x, double y, Gdk.ModifierType mods) {
         var scale = effective_scale ();
-        var sx = (x - (get_width () - slide_width * scale) / 2) / scale;
-        var sy = (y - (get_height () - slide_height * scale) / 2) / scale;
+        double sx, sy;
+        to_slide (x, y, out sx, out sy);
         session.pointer.begin (kind, sx, sy, (mods & Gdk.ModifierType.SHIFT_MASK) != 0, (mods & Gdk.ModifierType.ALT_MASK) != 0,
                                (mods & Gdk.ModifierType.CONTROL_MASK) != 0, 4.0 / scale,
                                (obj, res) => after_edit (session.pointer.end (res)));
@@ -288,6 +394,8 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
             case Gdk.Key.Up: name = "ArrowUp"; break;
             case Gdk.Key.Down: name = "ArrowDown"; break;
             case Gdk.Key.Tab: name = "Tab"; break;
+            case Gdk.Key.Home: case Gdk.Key.KP_Home: name = "Home"; break;
+            case Gdk.Key.End: case Gdk.Key.KP_End: name = "End"; break;
             default: break;
         }
         var cmd = (state & Gdk.ModifierType.CONTROL_MASK) != 0;
@@ -301,6 +409,10 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         }
         if (keyval == Gdk.Key.Menu || (keyval == Gdk.Key.F10 && (state & Gdk.ModifierType.SHIFT_MASK) != 0)) {
             return false;
+        }
+        if (cmd && name == "Enter" && editing_text) {
+            next_placeholder ();
+            return true;
         }
         if (cmd) {
             switch (Gdk.keyval_to_lower (keyval)) {
@@ -357,7 +469,16 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
             return;
         }
         var overlay = state.get_object_member ("overlay");
+        editing_text = state.get_boolean_member_with_default ("editingText", false);
         describe (state);
+        tables = {};
+        if (overlay.has_member ("tables")) {
+            overlay.get_array_member ("tables").foreach_element ((a, i, e) => {
+                for (uint c = 0; c < 4; c++) {
+                    tables += e.get_array ().get_double_element (c);
+                }
+            });
+        }
         var boxes = overlay.get_array_member ("boxes");
         selection_boxes = new double[boxes.get_length (), 8];
         for (uint i = 0; i < boxes.get_length (); i++) {
@@ -458,6 +579,27 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         }
         if (cut) {
             after_edit (result);
+            structure_changed (result.state);
+        }
+    }
+
+    /** Copies (or cuts) the selected slides, to paste them again in this window. */
+    public async void copy_slides (bool cut) {
+        var result = yield session.execute ("edit.copy", "{\"scope\":\"slides\"}");
+        if (!result.ok || result.result == null) {
+            return;
+        }
+        try {
+            // The titles stand for the slides on the system clipboard, so Paste knows they are still ours.
+            copied_text = Json.from_string (result.result).get_object ().get_string_member_with_default ("text", "");
+            get_clipboard ().set_text (copied_text);
+        } catch (Error e) {
+            warning ("Could not read the copy: %s", e.message);
+        }
+        if (cut) {
+            var removed = yield session.execute ("edit.delete", "{\"scope\":\"slides\"}");
+            after_edit (removed);
+            structure_changed (removed.state);
         }
     }
 
@@ -492,7 +634,9 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
             }
             return;
         }
-        after_edit (yield session.execute ("edit.paste", "{}"));
+        var result = yield session.execute ("edit.paste", "{}");
+        after_edit (result);
+        structure_changed (result.state);
     }
 
     private void after_edit (Engine.Session.Result result) {
@@ -537,6 +681,7 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
     public void zoom_reset () {
         zoom = 0;
         update_percent ();
+        update_adjustments ();
         queue_draw ();
         schedule_render ();
     }
@@ -544,6 +689,7 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
     private void set_zoom (double scale) {
         zoom = scale.clamp (MIN_ZOOM, MAX_ZOOM);
         update_percent ();
+        update_adjustments ();
         queue_draw ();
         schedule_render ();
     }
@@ -598,6 +744,7 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
             context_menu.present ();
         }
         update_percent ();
+        update_adjustments ();
         schedule_render ();
     }
 
@@ -613,8 +760,10 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         var scale = effective_scale ();
         var w = (float) (slide_width * scale);
         var h = (float) (slide_height * scale);
-        var x = (float) ((get_width () - w) / 2);
-        var y = (float) ((get_height () - h) / 2);
+        double ox, oy;
+        origin (out ox, out oy);
+        var x = (float) ox;
+        var y = (float) oy;
         var bounds = Graphene.Rect ().init (Math.floorf (x), Math.floorf (y), Math.ceilf (w), Math.ceilf (h));
 
         // White paper first, so a slide that is still rendering is not a hole.

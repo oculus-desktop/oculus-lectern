@@ -31,6 +31,19 @@ namespace Lectern.Style {
                 box-shadow: 0 0 0 2px var(--accent-color, @accent_color);
             }
 
+            /* A cell of the Insert > Table grid. */
+            button.lectern-table-cell {
+                min-width: 16px;
+                min-height: 16px;
+                padding: 0;
+                border-radius: 2px;
+                box-shadow: inset 0 0 0 1px alpha(currentColor, 0.35);
+            }
+
+            button.lectern-table-cell.marked {
+                background-color: alpha(var(--accent-color, @accent_color), 0.5);
+            }
+
             .lectern-slide {
                 box-shadow: 0 0 0 1px alpha(black, 0.10),
                             0 1px 3px alpha(black, 0.16),

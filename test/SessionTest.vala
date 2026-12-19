@@ -9,7 +9,9 @@ MainLoop loop;
 async void run_checks (string fixture) {
     var session = new Lectern.Engine.Session ();
 
-    // A new session holds a blank deck.
+    // A new deck is blank and 16:9; the first one a session makes is "Presentation1".
+    var first = yield session.new_deck ();
+    assert (first.ok && first.state.get_string_member ("title").has_suffix ("1"));
     var size = yield session.slide_size ();
     assert (size.width == 960 && size.height == 540);
 
