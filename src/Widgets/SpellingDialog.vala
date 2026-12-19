@@ -16,6 +16,9 @@ public class Lectern.SpellingDialog : Granite.Dialog {
     /** The slide holding the word on screen, so the main window can follow along. */
     public signal void visiting (int slide);
 
+    /** The word on screen (test access). */
+    public string word { get { return word_label.label; } }
+
     /** Words left to look at (test access). */
     public int remaining { get { return issues != null ? (int) issues.get_length () - at : 0; } }
 
@@ -94,7 +97,9 @@ public class Lectern.SpellingDialog : Granite.Dialog {
             : _("Slide %d").printf ((int) issue.get_int_member ("slide") + 1);
         visiting ((int) issue.get_int_member ("slide"));
         var fixable = !repeated && (issue.has_member ("notes") || issue.has_member ("shape"));
-        change_button.sensitive = fixable;
+        // A repeated word is put right by deleting the second one.
+        change_button.label = repeated ? _("Delete") : _("Change");
+        change_button.sensitive = fixable || (repeated && issue.has_member ("deleteFrom"));
         change_all_button.sensitive = fixable;
         skip_button.sensitive = true;
         add_button_.sensitive = !repeated;
@@ -115,6 +120,10 @@ public class Lectern.SpellingDialog : Granite.Dialog {
 
     private async void change (bool all) {
         var issue = current ();
+        if (issue != null && issue.has_member ("repeated") && issue.get_boolean_member ("repeated")) {
+            yield delete_repeated (issue);
+            return;
+        }
         var row = suggestions.get_selected_row ();
         if (issue == null || row == null) {
             return;
@@ -146,6 +155,25 @@ public class Lectern.SpellingDialog : Granite.Dialog {
         }
         b.append ("}");
         yield finish_change (yield session.execute ("review.spellingChange", b.str));
+    }
+
+    // Deletes the second of two equal words (and the space before it), on the slide the main window is showing.
+    private async void delete_repeated (Json.Object issue) {
+        var para = (int) issue.get_int_member ("para");
+        var target = issue.has_member ("notes") ? "\"notes\":true" : "\"id\":%d".printf ((int) issue.get_int_member ("shape"));
+        if (issue.has_member ("row")) {
+            target += ",\"cell\":[%d,%d]".printf ((int) issue.get_int_member ("row"), (int) issue.get_int_member ("col"));
+        }
+        yield session.execute ("slide.go", "{\"index\":%d}".printf ((int) issue.get_int_member ("slide")));
+        var result = yield session.execute ("text.edit", "{%s}".printf (target));
+        if (!result.ok) {
+            return;
+        }
+        yield session.execute ("text.select", "{\"anchor\":[%d,%d],\"caret\":[%d,%d]}".printf (
+            para, (int) issue.get_int_member ("deleteFrom"), para, (int) issue.get_int_member ("end")));
+        result = yield session.execute ("text.delete", "{}");
+        yield session.execute ("text.exit", "{}");
+        yield finish_change (result);
     }
 
     private async void finish_change (Engine.Session.Result result) {
