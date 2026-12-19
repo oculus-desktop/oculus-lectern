@@ -6,7 +6,10 @@ public class Lectern.AnimationPopover : Gtk.Popover {
     private string[] ids = {};
     private string[] labels = {};
     private string[] classes = {};
-    private Gtk.DropDown effect_choice = new Gtk.DropDown (null, null);
+    private HashTable<string, string> names = new HashTable<string, string> (str_hash, str_equal);
+    private Gtk.FlowBox effects = new Gtk.FlowBox () {
+        selection_mode = Gtk.SelectionMode.NONE, max_children_per_line = 3, min_children_per_line = 3, homogeneous = true
+    };
     private Gtk.DropDown start_choice = new Gtk.DropDown.from_strings ({ _("On click"), _("With previous"), _("After previous") });
     private Gtk.SpinButton duration = new Gtk.SpinButton.with_range (0.1, 60, 0.1) { digits = 1, value = 0.5 };
     private const string[] STARTS = { "onClick", "withPrevious", "afterPrevious" };
@@ -32,21 +35,19 @@ public class Lectern.AnimationPopover : Gtk.Popover {
         var add_heading = new Gtk.Label (_("Add to the selected shapes")) { xalign = 0, margin_top = 6 };
         add_heading.add_css_class ("heading");
         box.append (add_heading);
+        box.append (new Gtk.ScrolledWindow () {
+            child = effects, min_content_height = 180, hscrollbar_policy = Gtk.PolicyType.NEVER
+        });
         var form = new OculusCraft.Form ();
-        form.row (_("Effect"), effect_choice);
         form.row (_("Start"), start_choice);
         form.row (_("Duration (seconds)"), duration);
         box.append (form);
-        effect_choice.update_property (Gtk.AccessibleProperty.LABEL, _("Animation effect"), -1);
+        effects.update_property (Gtk.AccessibleProperty.LABEL, _("Animation effect"), -1);
         start_choice.update_property (Gtk.AccessibleProperty.LABEL, _("When the animation starts"), -1);
         duration.update_property (Gtk.AccessibleProperty.LABEL, _("Animation duration in seconds"), -1);
         var buttons = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
-        var add = new Gtk.Button.with_label (_("Add Animation"));
-        add.add_css_class ("suggested-action");
-        add.clicked.connect (() => add_selected.begin ());
         var clear = new Gtk.Button.with_label (_("Remove All"));
         clear.clicked.connect (() => run.begin ("animation.clear", "{\"index\":%d}".printf (slide_index)));
-        buttons.append (add);
         buttons.append (clear);
         box.append (buttons);
         child = box;
@@ -57,13 +58,12 @@ public class Lectern.AnimationPopover : Gtk.Popover {
         });
     }
 
-    /** Adds the chosen effect to the selected shapes; false when none is selected. */
-    public async bool add_selected () {
+    /** Adds effect `effect` (its place in the gallery) to the selected shapes; false when none is selected. */
+    public async bool add_selected (int effect = 0) {
         yield ensure_gallery ();
-        if (ids.length == 0) {
+        if (effect >= ids.length) {
             return false;
         }
-        var effect = effect_choice.selected;
         var arguments = "{\"effect\":\"%s\",\"class\":\"%s\",\"start\":\"%s\",\"duration\":%d}".printf (
             ids[effect], classes[effect], STARTS[start_choice.selected], (int) (duration.value * 1000 + 0.5));
         return yield run ("animation.add", arguments);
@@ -101,12 +101,32 @@ public class Lectern.AnimationPopover : Gtk.Popover {
         } catch (Error e) {
             return;
         }
-        effect_choice.model = new Gtk.StringList (labels);
+        for (int i = 0; i < labels.length; i++) {
+            var button = new Gtk.Button.with_label (labels[i]);
+            button.add_css_class ("flat");
+            var effect = i;
+            button.clicked.connect (() => add_selected.begin (effect));
+            effects.append (button);
+        }
     }
 
     /** Lists the slide's animations. */
     public async void load () {
         yield ensure_gallery ();
+        // Shapes are listed by the names PowerPoint gives them, not by their ids.
+        names.remove_all ();
+        var inspected = yield session.execute ("slide.inspect", "{\"index\":%d}".printf (slide_index));
+        if (inspected.ok && inspected.result != null) {
+            try {
+                var shapes = Json.from_string (inspected.result).get_object ().get_array_member ("shapes");
+                for (int i = 0; i < shapes.get_length (); i++) {
+                    var shape = shapes.get_object_element (i);
+                    names.insert (shape.get_int_member ("id").to_string (), shape.get_string_member ("name"));
+                }
+            } catch (Error e) {
+                debug ("Slide shapes: %s", e.message);
+            }
+        }
         var result = yield session.execute ("animation.get", "{\"slide\":%d}".printf (slide_index));
         // remove_all keeps the placeholder ("No animations on this slide"); removing every child would not.
         list.remove_all ();
@@ -135,7 +155,8 @@ public class Lectern.AnimationPopover : Gtk.Popover {
         }
         var start = animation.has_member ("start") ? animation.get_string_member ("start") : "onClick";
         var when = start == "withPrevious" ? _("with previous") : (start == "afterPrevious" ? _("after previous") : _("on click"));
-        var text = _("%d. %s, shape %s, %s").printf (index + 1, name, animation.get_int_member ("shape").to_string (), when);
+        var id = animation.get_int_member ("shape").to_string ();
+        var text = _("%d. %s, %s, %s").printf (index + 1, name, names.lookup (id) ?? _("shape %s").printf (id), when);
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
         row.append (new Gtk.Label (text) { xalign = 0, hexpand = true, ellipsize = Pango.EllipsizeMode.END });
         var up = icon_button ("go-up-symbolic", _("Move Earlier"), index > 0);
