@@ -70,7 +70,17 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
     public override bool has_document { get { return has_deck; } }
     public override bool is_dirty { get { return deck_dirty; } }
     public override int64 generation { get { return deck_revision; } }
+    private const string[] OPENABLE = { "pptx", "potx", "ppsx", "ppt", "deckcraft" };
+
     public override string? document_path { get { return deck_path; } }
+
+    public override string[] openable_extensions { owned get { return OPENABLE; } }
+
+    public override void focus_document () {
+        if (has_document) {
+            slide_view.grab_focus ();
+        }
+    }
     public override string[] writable_extensions { owned get { return { "pptx", "deckcraft" }; } }
     public override string[] writable_names { owned get { return { _("Presentation (.pptx)"), _("Lectern Presentation (.deckcraft)") }; } }
     public override string unsaved_reason { get { return _("There are unsaved changes in a presentation"); } }
@@ -1774,7 +1784,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
 
     private async void on_open () {
         var file = yield choose_open_file (_("Open Presentation"), _("Presentations"),
-                                           { "pptx", "potx", "ppsx", "ppt", "deckcraft" });
+                                           OPENABLE);
         if (file != null) {
             open_file (file);
         }
