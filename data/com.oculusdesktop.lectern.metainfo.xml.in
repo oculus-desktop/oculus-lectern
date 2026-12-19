@@ -48,6 +48,13 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.1.1" date="2026-12-19">
+      <description>
+        <ul>
+          <li>Saving keeps the data, style and colors of charts whose series labels were removed, using the fix now in DeckCraft</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-19">
       <description>
         <p>First release of Lectern, a presentation app that opens and saves PowerPoint files:</p>
