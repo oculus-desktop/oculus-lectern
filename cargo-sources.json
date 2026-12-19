@@ -2,14 +2,14 @@
     {
         "type": "git",
         "url": "https://github.com/oculus-desktop/craft-libs",
-        "commit": "b56a165cc049b38ae23a059ea8f44bade7b194d1",
-        "dest": "flatpak-cargo/git/craft-libs-b56a165"
+        "commit": "b3d2249280a086c1069b71aa0ac29c94d80d6ec9",
+        "dest": "flatpak-cargo/git/craft-libs-b3d2249"
     },
     {
         "type": "git",
         "url": "https://github.com/oculus-desktop/deckcraft",
-        "commit": "4f80da5f20df4ce8684fcecb608e63f83882842d",
-        "dest": "flatpak-cargo/git/deckcraft-4f80da5"
+        "commit": "b2dff2b90e38d8a7f1a332ce921f79daa9e583d4",
+        "dest": "flatpak-cargo/git/deckcraft-b2dff2b"
     },
     {
         "type": "archive",
@@ -521,7 +521,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/craft\" \"cargo/vendor/craft\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/craft\" \"cargo/vendor/craft\""
         ]
     },
     {
@@ -539,7 +539,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/audio\" \"cargo/vendor/craft-audio\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/audio\" \"cargo/vendor/craft-audio\""
         ]
     },
     {
@@ -557,7 +557,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/behavior\" \"cargo/vendor/craft-behavior\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/behavior\" \"cargo/vendor/craft-behavior\""
         ]
     },
     {
@@ -575,7 +575,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/cfb\" \"cargo/vendor/craft-cfb\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/cfb\" \"cargo/vendor/craft-cfb\""
         ]
     },
     {
@@ -593,7 +593,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/codepage\" \"cargo/vendor/craft-codepage\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/codepage\" \"cargo/vendor/craft-codepage\""
         ]
     },
     {
@@ -611,7 +611,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/deckcraft-format\" \"cargo/vendor/craft-deckcraft-format\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/deckcraft-format\" \"cargo/vendor/craft-deckcraft-format\""
         ]
     },
     {
@@ -629,7 +629,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/drawingml\" \"cargo/vendor/craft-drawingml\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/drawingml\" \"cargo/vendor/craft-drawingml\""
         ]
     },
     {
@@ -647,7 +647,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/font-catalog\" \"cargo/vendor/craft-font-catalog\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/font-catalog\" \"cargo/vendor/craft-font-catalog\""
         ]
     },
     {
@@ -665,7 +665,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/host\" \"cargo/vendor/craft-host\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/host\" \"cargo/vendor/craft-host\""
         ]
     },
     {
@@ -683,7 +683,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/i18n\" \"cargo/vendor/craft-i18n\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/i18n\" \"cargo/vendor/craft-i18n\""
         ]
     },
     {
@@ -701,7 +701,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/keymap\" \"cargo/vendor/craft-keymap\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/keymap\" \"cargo/vendor/craft-keymap\""
         ]
     },
     {
@@ -719,7 +719,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/media\" \"cargo/vendor/craft-media\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/media\" \"cargo/vendor/craft-media\""
         ]
     },
     {
@@ -737,7 +737,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/metafile\" \"cargo/vendor/craft-metafile\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/metafile\" \"cargo/vendor/craft-metafile\""
         ]
     },
     {
@@ -755,7 +755,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/mime\" \"cargo/vendor/craft-mime\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/mime\" \"cargo/vendor/craft-mime\""
         ]
     },
     {
@@ -773,7 +773,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/opc\" \"cargo/vendor/craft-opc\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/opc\" \"cargo/vendor/craft-opc\""
         ]
     },
     {
@@ -791,7 +791,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/pdf\" \"cargo/vendor/craft-pdf\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/pdf\" \"cargo/vendor/craft-pdf\""
         ]
     },
     {
@@ -809,7 +809,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/pptx\" \"cargo/vendor/craft-pptx\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/pptx\" \"cargo/vendor/craft-pptx\""
         ]
     },
     {
@@ -827,7 +827,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/rtf\" \"cargo/vendor/craft-rtf\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/rtf\" \"cargo/vendor/craft-rtf\""
         ]
     },
     {
@@ -845,7 +845,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/text\" \"cargo/vendor/craft-text\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/text\" \"cargo/vendor/craft-text\""
         ]
     },
     {
@@ -863,7 +863,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/theme\" \"cargo/vendor/craft-theme\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/theme\" \"cargo/vendor/craft-theme\""
         ]
     },
     {
@@ -881,7 +881,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/tracked\" \"cargo/vendor/craft-tracked\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/tracked\" \"cargo/vendor/craft-tracked\""
         ]
     },
     {
@@ -899,7 +899,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/ui-macros\" \"cargo/vendor/craft-ui-macros\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/ui-macros\" \"cargo/vendor/craft-ui-macros\""
         ]
     },
     {
@@ -917,7 +917,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/video\" \"cargo/vendor/craft-video\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/video\" \"cargo/vendor/craft-video\""
         ]
     },
     {
@@ -935,7 +935,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/xml\" \"cargo/vendor/craft-xml\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/xml\" \"cargo/vendor/craft-xml\""
         ]
     },
     {
@@ -953,7 +953,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/crates/zip\" \"cargo/vendor/craft-zip\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/crates/zip\" \"cargo/vendor/craft-zip\""
         ]
     },
     {
@@ -1049,7 +1049,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-4f80da5/crates/anim\" \"cargo/vendor/deckcraft-anim\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-b2dff2b/crates/anim\" \"cargo/vendor/deckcraft-anim\""
         ]
     },
     {
@@ -1067,12 +1067,12 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-4f80da5/crates/color\" \"cargo/vendor/deckcraft-color\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-b2dff2b/crates/color\" \"cargo/vendor/deckcraft-color\""
         ]
     },
     {
         "type": "inline",
-        "contents": "[package]\nname = \"deckcraft-color\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft colour: RGB/HSL, theme colour slots, DrawingML-style colour transforms\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies.craft-drawingml]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"0.1.0\"\n",
+        "contents": "[package]\nname = \"deckcraft-color\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft colour: RGB/HSL, theme colour slots, DrawingML-style colour transforms\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies.craft-drawingml]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"0.1.0\"\n",
         "dest": "cargo/vendor/deckcraft-color",
         "dest-filename": "Cargo.toml"
     },
@@ -1085,12 +1085,12 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-4f80da5/crates/engine\" \"cargo/vendor/deckcraft-engine\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-b2dff2b/crates/engine\" \"cargo/vendor/deckcraft-engine\""
         ]
     },
     {
         "type": "inline",
-        "contents": "[package]\nname = \"deckcraft-engine\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft engine: sessions, undo history, selection, the command registry every frontend dispatches through, and pointer tools\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies]\ni_overlay = \"9\"\nthiserror = \"2\"\nlog = \"0.4\"\n\n[dependencies.craft-mime]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"=0.1.0\"\n\n[dependencies.craft-metafile]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"=0.1.0\"\n\n[dependencies.deckcraft-geom]\npath = \"crates/geom\"\n\n[dependencies.deckcraft-color]\npath = \"crates/color\"\n\n[dependencies.deckcraft-model]\npath = \"crates/model\"\n\n[dependencies.deckcraft-fonts]\npath = \"crates/fonts\"\n\n[dependencies.deckcraft-text]\npath = \"crates/text\"\n\n[dependencies.deckcraft-render]\npath = \"crates/render\"\n\n[dependencies.deckcraft-pdf]\npath = \"crates/pdf\"\n\n[dependencies.deckcraft-format]\npath = \"crates/format\"\n\n[dependencies.deckcraft-pptx]\npath = \"crates/pptx\"\n\n[dependencies.deckcraft-ppt]\npath = \"crates/ppt\"\n\n[dependencies.deckcraft-media]\npath = \"crates/media\"\n\n[dependencies.serde]\nversion = \"1\"\nfeatures = [\"derive\", \"rc\"]\n\n[dependencies.serde_json]\nversion = \"1\"\nfeatures = [\"float_roundtrip\"]\n\n[dependencies.image]\nversion = \"0.25\"\ndefault-features = false\nfeatures = [\"png\", \"jpeg\", \"webp\", \"gif\", \"tiff\", \"bmp\"]\n\n[dependencies.chrono]\nversion = \"0.4\"\ndefault-features = false\nfeatures = [\"std\"]\n\n[dependencies.unicode-properties]\nversion = \"0.1\"\nfeatures = [\"general-category\"]\n\n[dev-dependencies]\nmemory-stats = \"1.2.0\"\n\n[dev-dependencies.deckcraft-anim]\npath = \"crates/anim\"\n\n[dev-dependencies.zip]\nversion = \"3\"\ndefault-features = false\nfeatures = [\"deflate\"]\n\n[dev-dependencies.craft-metafile]\nfeatures = [\"write\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"=0.1.0\"\n\n[target.\"cfg(target_arch = \\\"wasm32\\\")\".dependencies]\njs-sys = \"0.3\"\n",
+        "contents": "[package]\nname = \"deckcraft-engine\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft engine: sessions, undo history, selection, the command registry every frontend dispatches through, and pointer tools\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies]\ni_overlay = \"9\"\nthiserror = \"2\"\nlog = \"0.4\"\n\n[dependencies.craft-mime]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"=0.1.0\"\n\n[dependencies.craft-metafile]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"=0.1.0\"\n\n[dependencies.deckcraft-geom]\npath = \"crates/geom\"\n\n[dependencies.deckcraft-color]\npath = \"crates/color\"\n\n[dependencies.deckcraft-model]\npath = \"crates/model\"\n\n[dependencies.deckcraft-fonts]\npath = \"crates/fonts\"\n\n[dependencies.deckcraft-text]\npath = \"crates/text\"\n\n[dependencies.deckcraft-render]\npath = \"crates/render\"\n\n[dependencies.deckcraft-pdf]\npath = \"crates/pdf\"\n\n[dependencies.deckcraft-format]\npath = \"crates/format\"\n\n[dependencies.deckcraft-pptx]\npath = \"crates/pptx\"\n\n[dependencies.deckcraft-ppt]\npath = \"crates/ppt\"\n\n[dependencies.deckcraft-media]\npath = \"crates/media\"\n\n[dependencies.serde]\nversion = \"1\"\nfeatures = [\"derive\", \"rc\"]\n\n[dependencies.serde_json]\nversion = \"1\"\nfeatures = [\"float_roundtrip\"]\n\n[dependencies.image]\nversion = \"0.25\"\ndefault-features = false\nfeatures = [\"png\", \"jpeg\", \"webp\", \"gif\", \"tiff\", \"bmp\"]\n\n[dependencies.chrono]\nversion = \"0.4\"\ndefault-features = false\nfeatures = [\"std\"]\n\n[dependencies.unicode-properties]\nversion = \"0.1\"\nfeatures = [\"general-category\"]\n\n[dev-dependencies]\nmemory-stats = \"1.2.0\"\n\n[dev-dependencies.deckcraft-anim]\npath = \"crates/anim\"\n\n[dev-dependencies.zip]\nversion = \"3\"\ndefault-features = false\nfeatures = [\"deflate\"]\n\n[dev-dependencies.craft-metafile]\nfeatures = [\"write\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"=0.1.0\"\n\n[target.\"cfg(target_arch = \\\"wasm32\\\")\".dependencies]\njs-sys = \"0.3\"\n",
         "dest": "cargo/vendor/deckcraft-engine",
         "dest-filename": "Cargo.toml"
     },
@@ -1103,12 +1103,12 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-4f80da5/crates/fonts\" \"cargo/vendor/deckcraft-fonts\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-b2dff2b/crates/fonts\" \"cargo/vendor/deckcraft-fonts\""
         ]
     },
     {
         "type": "inline",
-        "contents": "[package]\nname = \"deckcraft-fonts\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft fonts: font database (craft-fonts + system), substitutes for Office fonts, metrics, outlines, shaping\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[target.\"cfg(not(target_arch = \\\"wasm32\\\"))\".dev-dependencies.craft]\nfeatures = [\"platform\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"0.1.0\"\n\n[dependencies]\nskrifa = \"0.47\"\nharfrust = \"0.13\"\nunicode-bidi = \"0.3\"\nlog = \"0.4\"\nepaint_default_fonts = \"0.37\"\n\n[dependencies.craft]\nfeatures = [\"font-catalog\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"0.1.0\"\n\n[dependencies.kurbo]\nversion = \"0.13\"\nfeatures = [\"serde\"]\n",
+        "contents": "[package]\nname = \"deckcraft-fonts\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft fonts: font database (craft-fonts + system), substitutes for Office fonts, metrics, outlines, shaping\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[target.\"cfg(not(target_arch = \\\"wasm32\\\"))\".dev-dependencies.craft]\nfeatures = [\"platform\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"0.1.0\"\n\n[dependencies]\nskrifa = \"0.47\"\nharfrust = \"0.13\"\nunicode-bidi = \"0.3\"\nlog = \"0.4\"\nepaint_default_fonts = \"0.37\"\n\n[dependencies.craft]\nfeatures = [\"font-catalog\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"0.1.0\"\n\n[dependencies.kurbo]\nversion = \"0.13\"\nfeatures = [\"serde\"]\n",
         "dest": "cargo/vendor/deckcraft-fonts",
         "dest-filename": "Cargo.toml"
     },
@@ -1121,12 +1121,12 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-4f80da5/crates/format\" \"cargo/vendor/deckcraft-format\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-b2dff2b/crates/format\" \"cargo/vendor/deckcraft-format\""
         ]
     },
     {
         "type": "inline",
-        "contents": "[package]\nname = \"deckcraft-format\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft native file format (.deckcraft: zip of a JSON manifest plus media) and outline text import/export\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies.craft-deckcraft-format]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"=0.1.0\"\n\n[dependencies.craft-rtf]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"=0.1.0\"\n\n[dependencies.deckcraft-model]\npath = \"crates/model\"\n\n[dev-dependencies.serde_json]\nversion = \"1\"\nfeatures = [\"float_roundtrip\"]\n\n[dev-dependencies.zip]\nversion = \"3\"\ndefault-features = false\nfeatures = [\"deflate\"]\n",
+        "contents": "[package]\nname = \"deckcraft-format\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft native file format (.deckcraft: zip of a JSON manifest plus media) and outline text import/export\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies.craft-deckcraft-format]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"=0.1.0\"\n\n[dependencies.craft-rtf]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"=0.1.0\"\n\n[dependencies.deckcraft-model]\npath = \"crates/model\"\n\n[dev-dependencies.serde_json]\nversion = \"1\"\nfeatures = [\"float_roundtrip\"]\n\n[dev-dependencies.zip]\nversion = \"3\"\ndefault-features = false\nfeatures = [\"deflate\"]\n",
         "dest": "cargo/vendor/deckcraft-format",
         "dest-filename": "Cargo.toml"
     },
@@ -1139,12 +1139,12 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-4f80da5/crates/geom\" \"cargo/vendor/deckcraft-geom\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-b2dff2b/crates/geom\" \"cargo/vendor/deckcraft-geom\""
         ]
     },
     {
         "type": "inline",
-        "contents": "[package]\nname = \"deckcraft-geom\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft geometry: units (EMU/pt), transforms, preset shape generators, adjust handles, hit testing\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies.craft-drawingml]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"0.1.0\"\n\n[dependencies.kurbo]\nversion = \"0.13\"\nfeatures = [\"serde\"]\n\n[dependencies.serde]\nversion = \"1\"\nfeatures = [\"derive\", \"rc\"]\n",
+        "contents": "[package]\nname = \"deckcraft-geom\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft geometry: units (EMU/pt), transforms, preset shape generators, adjust handles, hit testing\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies.craft-drawingml]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"0.1.0\"\n\n[dependencies.kurbo]\nversion = \"0.13\"\nfeatures = [\"serde\"]\n\n[dependencies.serde]\nversion = \"1\"\nfeatures = [\"derive\", \"rc\"]\n",
         "dest": "cargo/vendor/deckcraft-geom",
         "dest-filename": "Cargo.toml"
     },
@@ -1157,12 +1157,12 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-4f80da5/crates/media\" \"cargo/vendor/deckcraft-media\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-b2dff2b/crates/media\" \"cargo/vendor/deckcraft-media\""
         ]
     },
     {
         "type": "inline",
-        "contents": "[package]\nname = \"deckcraft-media\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft media: probing, audio decoding (MP3, AAC/M4A, WAV, AIFF, FLAC, ALAC, Vorbis, Opus) to f32 PCM, H.264/HEVC/VP9/AV1 video decoding, poster frames, trim/fade/volume and the playback mixer and clock\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies]\nthiserror = \"2\"\nlog = \"0.4\"\n\n[dependencies.craft-media]\nfeatures = [\"isobmff\", \"matroska\", \"ogg\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"=0.1.0\"\ndefault-features = false\n\n[dependencies.craft-audio]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"=0.1.0\"\ndefault-features = false\nfeatures = [\"opus-decode\"]\n\n[dependencies.craft-video]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"=0.1.0\"\ndefault-features = false\nfeatures = [\"h264-decode\", \"hevc-decode\", \"vp9-decode\", \"av1-decode\", \"threads\"]\n\n[dependencies.image]\nversion = \"0.25\"\ndefault-features = false\nfeatures = [\"png\", \"jpeg\", \"webp\", \"gif\", \"tiff\", \"bmp\"]\n\n[dependencies.symphonia]\nversion = \"0.5.5\"\ndefault-features = false\nfeatures = [\"aac\", \"adpcm\", \"alac\", \"flac\", \"mp1\", \"mp2\", \"mp3\", \"pcm\", \"vorbis\", \"wav\", \"aiff\", \"caf\", \"ogg\", \"mkv\", \"isomp4\"]\n",
+        "contents": "[package]\nname = \"deckcraft-media\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft media: probing, audio decoding (MP3, AAC/M4A, WAV, AIFF, FLAC, ALAC, Vorbis, Opus) to f32 PCM, H.264/HEVC/VP9/AV1 video decoding, poster frames, trim/fade/volume and the playback mixer and clock\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies]\nthiserror = \"2\"\nlog = \"0.4\"\n\n[dependencies.craft-media]\nfeatures = [\"isobmff\", \"matroska\", \"ogg\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"=0.1.0\"\ndefault-features = false\n\n[dependencies.craft-audio]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"=0.1.0\"\ndefault-features = false\nfeatures = [\"opus-decode\"]\n\n[dependencies.craft-video]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"=0.1.0\"\ndefault-features = false\nfeatures = [\"h264-decode\", \"hevc-decode\", \"vp9-decode\", \"av1-decode\", \"threads\"]\n\n[dependencies.image]\nversion = \"0.25\"\ndefault-features = false\nfeatures = [\"png\", \"jpeg\", \"webp\", \"gif\", \"tiff\", \"bmp\"]\n\n[dependencies.symphonia]\nversion = \"0.5.5\"\ndefault-features = false\nfeatures = [\"aac\", \"adpcm\", \"alac\", \"flac\", \"mp1\", \"mp2\", \"mp3\", \"pcm\", \"vorbis\", \"wav\", \"aiff\", \"caf\", \"ogg\", \"mkv\", \"isomp4\"]\n",
         "dest": "cargo/vendor/deckcraft-media",
         "dest-filename": "Cargo.toml"
     },
@@ -1175,12 +1175,12 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-4f80da5/crates/model\" \"cargo/vendor/deckcraft-model\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-b2dff2b/crates/model\" \"cargo/vendor/deckcraft-model\""
         ]
     },
     {
         "type": "inline",
-        "contents": "[package]\nname = \"deckcraft-model\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft document model: presentations, masters, layouts, slides, shapes, text, themes, transitions, animations\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies]\nthiserror = \"2\"\nunicode-segmentation = \"1\"\n\n[dependencies.craft-drawingml]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"0.1.0\"\n\n[dependencies.deckcraft-geom]\npath = \"crates/geom\"\n\n[dependencies.deckcraft-color]\npath = \"crates/color\"\n\n[dependencies.serde]\nversion = \"1\"\nfeatures = [\"derive\", \"rc\"]\n\n[dependencies.serde_json]\nversion = \"1\"\nfeatures = [\"float_roundtrip\"]\n",
+        "contents": "[package]\nname = \"deckcraft-model\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft document model: presentations, masters, layouts, slides, shapes, text, themes, transitions, animations\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies]\nthiserror = \"2\"\nunicode-segmentation = \"1\"\n\n[dependencies.craft-drawingml]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"0.1.0\"\n\n[dependencies.deckcraft-geom]\npath = \"crates/geom\"\n\n[dependencies.deckcraft-color]\npath = \"crates/color\"\n\n[dependencies.serde]\nversion = \"1\"\nfeatures = [\"derive\", \"rc\"]\n\n[dependencies.serde_json]\nversion = \"1\"\nfeatures = [\"float_roundtrip\"]\n",
         "dest": "cargo/vendor/deckcraft-model",
         "dest-filename": "Cargo.toml"
     },
@@ -1193,12 +1193,12 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-4f80da5/crates/pdf\" \"cargo/vendor/deckcraft-pdf\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-b2dff2b/crates/pdf\" \"cargo/vendor/deckcraft-pdf\""
         ]
     },
     {
         "type": "inline",
-        "contents": "[package]\nname = \"deckcraft-pdf\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft PDF export (craft-pdf/Krilla): slides, notes pages and handouts with a selectable text layer, links and bookmarks\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies]\nthiserror = \"2\"\nlog = \"0.4\"\n\n[dependencies.deckcraft-model]\npath = \"crates/model\"\n\n[dependencies.deckcraft-fonts]\npath = \"crates/fonts\"\n\n[dependencies.deckcraft-text]\npath = \"crates/text\"\n\n[dependencies.deckcraft-render]\npath = \"crates/render\"\n\n[dependencies.craft-pdf]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"=0.1.0\"\ndefault-features = false\nfeatures = [\"write\", \"write-simple-text\"]\n\n[dependencies.kurbo]\nversion = \"0.13\"\nfeatures = [\"serde\"]\n\n[dependencies.serde]\nversion = \"1\"\nfeatures = [\"derive\", \"rc\"]\n\n[dev-dependencies.hayro-syntax]\nversion = \"=0.7.2\"\ndefault-features = false\nfeatures = [\"std\"]\n\n[target.\"cfg(target_arch = \\\"wasm32\\\")\".dev-dependencies]\nwasm-bindgen-test = \"0.3\"\n\n[target.\"cfg(not(target_arch = \\\"wasm32\\\"))\".dependencies.krilla]\nversion = \"=0.8.2\"\ndefault-features = false\nfeatures = [\"rayon\"]\n",
+        "contents": "[package]\nname = \"deckcraft-pdf\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft PDF export (craft-pdf/Krilla): slides, notes pages and handouts with a selectable text layer, links and bookmarks\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies]\nthiserror = \"2\"\nlog = \"0.4\"\n\n[dependencies.deckcraft-model]\npath = \"crates/model\"\n\n[dependencies.deckcraft-fonts]\npath = \"crates/fonts\"\n\n[dependencies.deckcraft-text]\npath = \"crates/text\"\n\n[dependencies.deckcraft-render]\npath = \"crates/render\"\n\n[dependencies.craft-pdf]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"=0.1.0\"\ndefault-features = false\nfeatures = [\"write\", \"write-simple-text\"]\n\n[dependencies.kurbo]\nversion = \"0.13\"\nfeatures = [\"serde\"]\n\n[dependencies.serde]\nversion = \"1\"\nfeatures = [\"derive\", \"rc\"]\n\n[dev-dependencies.hayro-syntax]\nversion = \"=0.7.2\"\ndefault-features = false\nfeatures = [\"std\"]\n\n[target.\"cfg(target_arch = \\\"wasm32\\\")\".dev-dependencies]\nwasm-bindgen-test = \"0.3\"\n\n[target.\"cfg(not(target_arch = \\\"wasm32\\\"))\".dependencies.krilla]\nversion = \"=0.8.2\"\ndefault-features = false\nfeatures = [\"rayon\"]\n",
         "dest": "cargo/vendor/deckcraft-pdf",
         "dest-filename": "Cargo.toml"
     },
@@ -1211,7 +1211,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-4f80da5/crates/ppt\" \"cargo/vendor/deckcraft-ppt\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-b2dff2b/crates/ppt\" \"cargo/vendor/deckcraft-ppt\""
         ]
     },
     {
@@ -1229,12 +1229,12 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-4f80da5/crates/pptx\" \"cargo/vendor/deckcraft-pptx\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-b2dff2b/crates/pptx\" \"cargo/vendor/deckcraft-pptx\""
         ]
     },
     {
         "type": "inline",
-        "contents": "[package]\nname = \"deckcraft-pptx\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft PPTX: Office Open XML (PresentationML/DrawingML) import and export, written from the public ECMA-376 standard\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies]\nthiserror = \"2\"\n\n[dependencies.craft-audio]\nfeatures = [\"flac-decode\", \"opus-decode\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"=0.1.0\"\ndefault-features = false\n\n[dependencies.craft-pptx]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"0.1.0\"\n\n[dependencies.craft-opc]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"0.1.0\"\n\n[dependencies.craft-xml]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"0.1.0\"\n\n[dependencies.craft-cfb]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"0.1.0\"\n\n[dependencies.craft-drawingml]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"0.1.0\"\n\n[dependencies.deckcraft-model]\npath = \"crates/model\"\n\n[dependencies.deckcraft-geom]\npath = \"crates/geom\"\n\n[dependencies.deckcraft-color]\npath = \"crates/color\"\n\n[dev-dependencies]\nquick-xml = \"0.41\"\n\n[dev-dependencies.craft-audio]\nfeatures = [\"flac-encode\", \"opus-decode\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"=0.1.0\"\ndefault-features = false\n\n[dev-dependencies.deckcraft-engine]\npath = \"crates/engine\"\n\n[dev-dependencies.serde_json]\nversion = \"1\"\nfeatures = [\"float_roundtrip\"]\n\n[dev-dependencies.deckcraft-color]\npath = \"crates/color\"\n\n[dev-dependencies.deckcraft-geom]\npath = \"crates/geom\"\n\n[dev-dependencies.image]\nversion = \"0.25\"\ndefault-features = false\nfeatures = [\"png\", \"jpeg\", \"webp\", \"gif\", \"tiff\", \"bmp\"]\n\n[dev-dependencies.zip]\nversion = \"3\"\ndefault-features = false\nfeatures = [\"deflate\"]\n",
+        "contents": "[package]\nname = \"deckcraft-pptx\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft PPTX: Office Open XML (PresentationML/DrawingML) import and export, written from the public ECMA-376 standard\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies]\nthiserror = \"2\"\n\n[dependencies.craft-audio]\nfeatures = [\"flac-decode\", \"opus-decode\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"=0.1.0\"\ndefault-features = false\n\n[dependencies.craft-pptx]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"0.1.0\"\n\n[dependencies.craft-opc]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"0.1.0\"\n\n[dependencies.craft-xml]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"0.1.0\"\n\n[dependencies.craft-cfb]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"0.1.0\"\n\n[dependencies.craft-drawingml]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"0.1.0\"\n\n[dependencies.deckcraft-model]\npath = \"crates/model\"\n\n[dependencies.deckcraft-geom]\npath = \"crates/geom\"\n\n[dependencies.deckcraft-color]\npath = \"crates/color\"\n\n[dev-dependencies]\nquick-xml = \"0.41\"\n\n[dev-dependencies.craft-audio]\nfeatures = [\"flac-encode\", \"opus-decode\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"=0.1.0\"\ndefault-features = false\n\n[dev-dependencies.deckcraft-engine]\npath = \"crates/engine\"\n\n[dev-dependencies.serde_json]\nversion = \"1\"\nfeatures = [\"float_roundtrip\"]\n\n[dev-dependencies.deckcraft-color]\npath = \"crates/color\"\n\n[dev-dependencies.deckcraft-geom]\npath = \"crates/geom\"\n\n[dev-dependencies.image]\nversion = \"0.25\"\ndefault-features = false\nfeatures = [\"png\", \"jpeg\", \"webp\", \"gif\", \"tiff\", \"bmp\"]\n\n[dev-dependencies.zip]\nversion = \"3\"\ndefault-features = false\nfeatures = [\"deflate\"]\n",
         "dest": "cargo/vendor/deckcraft-pptx",
         "dest-filename": "Cargo.toml"
     },
@@ -1247,12 +1247,12 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-4f80da5/crates/render\" \"cargo/vendor/deckcraft-render\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-b2dff2b/crates/render\" \"cargo/vendor/deckcraft-render\""
         ]
     },
     {
         "type": "inline",
-        "contents": "[package]\nname = \"deckcraft-render\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft renderer: slides, layouts and masters to pixels (vello_cpu): fills, outlines, effects, pictures, text, tables, charts\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies]\nvello_cpu = \"0.2\"\nlog = \"0.4\"\nskrifa = \"0.47\"\n\n[dependencies.deckcraft-geom]\npath = \"crates/geom\"\n\n[dependencies.deckcraft-color]\npath = \"crates/color\"\n\n[dependencies.craft-metafile]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"=0.1.0\"\n\n[dependencies.deckcraft-model]\npath = \"crates/model\"\n\n[dependencies.deckcraft-anim]\npath = \"crates/anim\"\n\n[dependencies.deckcraft-fonts]\npath = \"crates/fonts\"\n\n[dependencies.deckcraft-text]\npath = \"crates/text\"\n\n[dependencies.vello_common]\nversion = \"0.2\"\ndefault-features = false\n\n[dependencies.image]\nversion = \"0.25\"\ndefault-features = false\nfeatures = [\"png\", \"jpeg\", \"webp\", \"gif\", \"tiff\", \"bmp\"]\n\n[dependencies.kurbo]\nversion = \"0.13\"\nfeatures = [\"serde\"]\n\n[target.\"cfg(not(target_arch = \\\"wasm32\\\"))\".dependencies.vello_cpu]\nfeatures = [\"multithreading\"]\nversion = \"0.2\"\n\n[dev-dependencies.craft-metafile]\nfeatures = [\"write\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"=0.1.0\"\n",
+        "contents": "[package]\nname = \"deckcraft-render\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft renderer: slides, layouts and masters to pixels (vello_cpu): fills, outlines, effects, pictures, text, tables, charts\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies]\nvello_cpu = \"0.2\"\nlog = \"0.4\"\nskrifa = \"0.47\"\n\n[dependencies.deckcraft-geom]\npath = \"crates/geom\"\n\n[dependencies.deckcraft-color]\npath = \"crates/color\"\n\n[dependencies.craft-metafile]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"=0.1.0\"\n\n[dependencies.deckcraft-model]\npath = \"crates/model\"\n\n[dependencies.deckcraft-anim]\npath = \"crates/anim\"\n\n[dependencies.deckcraft-fonts]\npath = \"crates/fonts\"\n\n[dependencies.deckcraft-text]\npath = \"crates/text\"\n\n[dependencies.vello_common]\nversion = \"0.2\"\ndefault-features = false\n\n[dependencies.image]\nversion = \"0.25\"\ndefault-features = false\nfeatures = [\"png\", \"jpeg\", \"webp\", \"gif\", \"tiff\", \"bmp\"]\n\n[dependencies.kurbo]\nversion = \"0.13\"\nfeatures = [\"serde\"]\n\n[target.\"cfg(not(target_arch = \\\"wasm32\\\"))\".dependencies.vello_cpu]\nfeatures = [\"multithreading\"]\nversion = \"0.2\"\n\n[dev-dependencies.craft-metafile]\nfeatures = [\"write\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"=0.1.0\"\n",
         "dest": "cargo/vendor/deckcraft-render",
         "dest-filename": "Cargo.toml"
     },
@@ -1265,12 +1265,12 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-4f80da5/crates/text\" \"cargo/vendor/deckcraft-text\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-b2dff2b/crates/text\" \"cargo/vendor/deckcraft-text\""
         ]
     },
     {
         "type": "inline",
-        "contents": "[package]\nname = \"deckcraft-text\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft text layout: runs to shaped glyph lines with bullets, indents, spacing, alignment, anchoring, autofit and caret hit testing\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies]\nunicode-linebreak = \"0.1\"\nunicode-segmentation = \"1\"\nunicode-bidi = \"0.3\"\n\n[dependencies.craft]\nfeatures = [\"text\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\nversion = \"0.1.0\"\n\n[dependencies.deckcraft-model]\npath = \"crates/model\"\n\n[dependencies.deckcraft-geom]\npath = \"crates/geom\"\n\n[dependencies.deckcraft-color]\npath = \"crates/color\"\n\n[dependencies.deckcraft-fonts]\npath = \"crates/fonts\"\n\n[dependencies.image]\nversion = \"0.25\"\ndefault-features = false\nfeatures = [\"png\", \"jpeg\", \"webp\", \"gif\", \"tiff\", \"bmp\"]\n\n[dependencies.chrono]\nversion = \"0.4\"\ndefault-features = false\nfeatures = [\"std\"]\n\n[target.\"cfg(not(target_arch = \\\"wasm32\\\"))\".dependencies.chrono]\nfeatures = [\"clock\", \"std\"]\nversion = \"0.4\"\ndefault-features = false\n",
+        "contents": "[package]\nname = \"deckcraft-text\"\nversion = \"0.20.0\"\nedition = \"2024\"\nlicense = \"MIT OR Apache-2.0\"\ndescription = \"DeckCraft text layout: runs to shaped glyph lines with bullets, indents, spacing, alignment, anchoring, autofit and caret hit testing\"\n\n[lints.rust]\nunsafe_code = \"forbid\"\n\n[lints.clippy]\ncognitive_complexity = \"deny\"\ntoo_many_arguments = \"deny\"\nwildcard_imports = \"deny\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\ntype_complexity = \"allow\"\nself_named_constructors = \"allow\"\nlarge_enum_variant = \"allow\"\nresult_large_err = \"allow\"\n\n[dependencies]\nunicode-linebreak = \"0.1\"\nunicode-segmentation = \"1\"\nunicode-bidi = \"0.3\"\n\n[dependencies.craft]\nfeatures = [\"text\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\nversion = \"0.1.0\"\n\n[dependencies.deckcraft-model]\npath = \"crates/model\"\n\n[dependencies.deckcraft-geom]\npath = \"crates/geom\"\n\n[dependencies.deckcraft-color]\npath = \"crates/color\"\n\n[dependencies.deckcraft-fonts]\npath = \"crates/fonts\"\n\n[dependencies.image]\nversion = \"0.25\"\ndefault-features = false\nfeatures = [\"png\", \"jpeg\", \"webp\", \"gif\", \"tiff\", \"bmp\"]\n\n[dependencies.chrono]\nversion = \"0.4\"\ndefault-features = false\nfeatures = [\"std\"]\n\n[target.\"cfg(not(target_arch = \\\"wasm32\\\"))\".dependencies.chrono]\nfeatures = [\"clock\", \"std\"]\nversion = \"0.4\"\ndefault-features = false\n",
         "dest": "cargo/vendor/deckcraft-text",
         "dest-filename": "Cargo.toml"
     },
@@ -2193,7 +2193,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b56a165/vendor/krilla\" \"cargo/vendor/krilla\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/craft-libs-b3d2249/vendor/krilla\" \"cargo/vendor/krilla\""
         ]
     },
     {
@@ -4602,7 +4602,7 @@
     },
     {
         "type": "inline",
-        "contents": "[source.vendored-sources]\ndirectory = \"cargo/vendor\"\n\n[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n[source.\"https://github.com/oculus-desktop/craft-libs\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nreplace-with = \"vendored-sources\"\nrev = \"b56a165cc049b38ae23a059ea8f44bade7b194d1\"\n\n[source.\"https://github.com/oculus-desktop/deckcraft\"]\ngit = \"https://github.com/oculus-desktop/deckcraft\"\nreplace-with = \"vendored-sources\"\nrev = \"4f80da5f20df4ce8684fcecb608e63f83882842d\"\n",
+        "contents": "[source.vendored-sources]\ndirectory = \"cargo/vendor\"\n\n[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n[source.\"https://github.com/oculus-desktop/craft-libs\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nreplace-with = \"vendored-sources\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\n\n[source.\"https://github.com/oculus-desktop/deckcraft\"]\ngit = \"https://github.com/oculus-desktop/deckcraft\"\nreplace-with = \"vendored-sources\"\nrev = \"b2dff2b90e38d8a7f1a332ce921f79daa9e583d4\"\n",
         "dest": "cargo",
         "dest-filename": "config"
     }

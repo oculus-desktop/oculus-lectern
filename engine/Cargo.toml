@@ -15,12 +15,12 @@ crate-type = ["cdylib", "rlib"]
 # (oculus-desktop/deckcraft); until that repository is published this names upstream.
 [dependencies]
 oculus-craft-ffi = { path = "../subprojects/oculus-craft/rust" }
-deckcraft-engine = { git = "https://github.com/oculus-desktop/deckcraft", rev = "4f80da5f20df4ce8684fcecb608e63f83882842d" }
-deckcraft-render = { git = "https://github.com/oculus-desktop/deckcraft", rev = "4f80da5f20df4ce8684fcecb608e63f83882842d" }
-deckcraft-anim = { git = "https://github.com/oculus-desktop/deckcraft", rev = "4f80da5f20df4ce8684fcecb608e63f83882842d" }
-deckcraft-geom = { git = "https://github.com/oculus-desktop/deckcraft", rev = "4f80da5f20df4ce8684fcecb608e63f83882842d" }
-deckcraft-text = { git = "https://github.com/oculus-desktop/deckcraft", rev = "4f80da5f20df4ce8684fcecb608e63f83882842d" }
-deckcraft-model = { git = "https://github.com/oculus-desktop/deckcraft", rev = "4f80da5f20df4ce8684fcecb608e63f83882842d" }
+deckcraft-engine = { git = "https://github.com/oculus-desktop/deckcraft", rev = "b2dff2b90e38d8a7f1a332ce921f79daa9e583d4" }
+deckcraft-render = { git = "https://github.com/oculus-desktop/deckcraft", rev = "b2dff2b90e38d8a7f1a332ce921f79daa9e583d4" }
+deckcraft-anim = { git = "https://github.com/oculus-desktop/deckcraft", rev = "b2dff2b90e38d8a7f1a332ce921f79daa9e583d4" }
+deckcraft-geom = { git = "https://github.com/oculus-desktop/deckcraft", rev = "b2dff2b90e38d8a7f1a332ce921f79daa9e583d4" }
+deckcraft-text = { git = "https://github.com/oculus-desktop/deckcraft", rev = "b2dff2b90e38d8a7f1a332ce921f79daa9e583d4" }
+deckcraft-model = { git = "https://github.com/oculus-desktop/deckcraft", rev = "b2dff2b90e38d8a7f1a332ce921f79daa9e583d4" }
 serde_json = "1"
 
 [profile.release]
@@ -34,4 +34,4 @@ panic = "unwind"
 # must be repeated here, at the craft-libs rev its workspace pins. The egui/winit patches only affect its UI
 # crates, which Lectern does not build.
 [patch.crates-io]
-krilla = { git = "https://github.com/oculus-desktop/craft-libs", rev = "b56a165cc049b38ae23a059ea8f44bade7b194d1", version = "=0.8.2" }
+krilla = { git = "https://github.com/oculus-desktop/craft-libs", rev = "b3d2249280a086c1069b71aa0ac29c94d80d6ec9", version = "=0.8.2" }
