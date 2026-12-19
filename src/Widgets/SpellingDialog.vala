@@ -34,6 +34,7 @@ public class Lectern.SpellingDialog : Granite.Dialog {
         box.append (where_label);
         box.append (new Gtk.Label (_("Suggestions")) { xalign = 0, margin_top = 12 });
         box.append (scroller);
+        add_button (_("Close"), Gtk.ResponseType.CLOSE);
         skip_button = (Gtk.Button) add_button (_("Ignore"), Gtk.ResponseType.NO);
         add_button_ = (Gtk.Button) add_button (_("Add to Dictionary"), Gtk.ResponseType.APPLY);
         change_all_button = (Gtk.Button) add_button (_("Change All"), Gtk.ResponseType.YES);
@@ -92,7 +93,7 @@ public class Lectern.SpellingDialog : Granite.Dialog {
             ? _("Repeated word on slide %d").printf ((int) issue.get_int_member ("slide") + 1)
             : _("Slide %d").printf ((int) issue.get_int_member ("slide") + 1);
         visiting ((int) issue.get_int_member ("slide"));
-        var fixable = !repeated && !issue.has_member ("notes") && issue.has_member ("shape");
+        var fixable = !repeated && (issue.has_member ("notes") || issue.has_member ("shape"));
         change_button.sensitive = fixable;
         change_all_button.sensitive = fixable;
         skip_button.sensitive = true;
@@ -119,6 +120,18 @@ public class Lectern.SpellingDialog : Granite.Dialog {
             return;
         }
         var replacement = ((Gtk.Label) row.child).label;
+        if (issue.has_member ("notes")) {
+            // The engine's spelling change skips speaker notes; its replace reaches them.
+            var notes = new StringBuilder ("{\"text\":%s,\"with\":%s,\"matchCase\":true,\"wholeWords\":true".printf (
+                quote (issue.get_string_member ("word")), quote (replacement)));
+            if (!all) {
+                notes.append (",\"at\":{\"slide\":%d,\"para\":%d,\"start\":%d}".printf ((int) issue.get_int_member ("slide"),
+                    (int) issue.get_int_member ("para"), (int) issue.get_int_member ("start")));
+            }
+            notes.append ("}");
+            yield finish_change (yield session.execute ("text.replace", notes.str));
+            return;
+        }
         var b = new StringBuilder ("{");
         b.append ("\"shape\":%d,".printf ((int) issue.get_int_member ("shape")));
         b.append ("\"word\":%s,\"to\":%s".printf (quote (issue.get_string_member ("word")), quote (replacement)));
@@ -132,7 +145,10 @@ public class Lectern.SpellingDialog : Granite.Dialog {
             }
         }
         b.append ("}");
-        var result = yield session.execute ("review.spellingChange", b.str);
+        yield finish_change (yield session.execute ("review.spellingChange", b.str));
+    }
+
+    private async void finish_change (Engine.Session.Result result) {
         if (result.ok) {
             changed (result.state);
             // Offsets shift after a change, so read the list again and carry on from the same word.
