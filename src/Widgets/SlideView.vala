@@ -31,9 +31,7 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
     public signal void zoom_changed (int percent);
     /** An edit gesture or key reached the engine; `state` is the document state afterwards. */
     public signal void edited (Json.Object? state);
-    /** Ctrl+Enter while editing text: on to the next placeholder. */
-    public signal void next_placeholder ();
-    /** A paste or cut may have added or removed slides. */
+    /** A key, paste or cut may have added or removed slides. */
     public signal void structure_changed (Json.Object? state);
 
     /** Scrolling of a slide zoomed past the view; the window puts scroll bars on these. */
@@ -43,7 +41,6 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
     private double pan_x = 0;
     private double pan_y = 0;
     private bool syncing_adjustments = false;
-    private bool editing_text = false;
     private double[] tables = {};
 
     // Consecutive presses on one spot: 2 selects the word, 3 the paragraph.
@@ -410,10 +407,6 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         if (keyval == Gdk.Key.Menu || (keyval == Gdk.Key.F10 && (state & Gdk.ModifierType.SHIFT_MASK) != 0)) {
             return false;
         }
-        if (cmd && name == "Enter" && editing_text) {
-            next_placeholder ();
-            return true;
-        }
         if (cmd) {
             switch (Gdk.keyval_to_lower (keyval)) {
                 case Gdk.Key.c: copy.begin (false); return true;
@@ -431,9 +424,18 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         if (name == null) {
             return false;
         }
-        session.key.begin (name, (state & Gdk.ModifierType.SHIFT_MASK) != 0, (state & Gdk.ModifierType.ALT_MASK) != 0, cmd,
-                           (obj, res) => after_edit (session.key.end (res)));
+        send_key.begin (name, (state & Gdk.ModifierType.SHIFT_MASK) != 0, (state & Gdk.ModifierType.ALT_MASK) != 0, cmd);
         return true;
+    }
+
+    /** Runs a key on the slide in the engine. */
+    public async void send_key (string name, bool shift, bool alt, bool cmd) {
+        var result = yield session.key (name, shift, alt, cmd);
+        after_edit (result);
+        // Ctrl+Enter after the last placeholder adds a slide.
+        if (cmd && name == "Enter") {
+            structure_changed (result.state);
+        }
     }
 
     // Moves focus to the next (or previous) control outside the slide, wrapping round the window.
@@ -469,7 +471,6 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
             return;
         }
         var overlay = state.get_object_member ("overlay");
-        editing_text = state.get_boolean_member_with_default ("editingText", false);
         describe (state);
         tables = {};
         if (overlay.has_member ("tables")) {

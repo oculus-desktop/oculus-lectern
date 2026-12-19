@@ -135,7 +135,6 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         slide_view = new SlideView (session);
         slide_view.zoom_changed.connect ((percent) => status_bar.zoom.percent = percent);
         slide_view.edited.connect (on_edited);
-        slide_view.next_placeholder.connect (() => edit_next_placeholder.begin ());
         slide_view.structure_changed.connect ((state) => sync_sorter.begin (state));
         slide_view.picture_requested.connect ((x, y) => insert_into_placeholder.begin (x, y));
 
@@ -375,9 +374,12 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             if (row != null && has_deck) {
                 flush_notes ();
                 // Edits go to the engine's current slide, so keep it where the sorter is.
-                session.execute.begin ("slide.go", "{\"index\":%d}".printf (row.get_index ()), (obj, res) => {
-                    on_edited (session.execute.end (res).state);
-                });
+                // Not while the list is only catching up with the engine: going there again would leave the text.
+                if (!following_engine) {
+                    session.execute.begin ("slide.go", "{\"index\":%d}".printf (row.get_index ()), (obj, res) => {
+                        on_edited (session.execute.end (res).state);
+                    });
+                }
                 slide_view.show_slide (row.get_index ());
                 transition_popover.slide_index = row.get_index ();
                 animation_popover.slide_index = row.get_index ();
@@ -697,15 +699,6 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         }
     }
 
-    // Ctrl+Enter: on to the next placeholder of the slide, and after the last one to a new slide, as in PowerPoint.
-    private async void edit_next_placeholder () {
-        if (yield edit_placeholder_after (selected_shape)) {
-            return;
-        }
-        yield slide_operation ("new-slide");
-        yield edit_placeholder_after (-1);
-    }
-
     private async Json.Array? slide_shapes () {
         var result = yield session.execute ("slide.inspect", "{}");
         if (!result.ok || result.result == null) {
@@ -713,29 +706,6 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         }
         var root = parse_object (result.result);
         return root != null ? root.get_array_member ("shapes") : null;
-    }
-
-    private async bool edit_placeholder_after (int64 id) {
-        var shapes = yield slide_shapes ();
-        var passed = id < 0;
-        for (int i = 0; shapes != null && i < shapes.get_length (); i++) {
-            var shape = shapes.get_object_element (i);
-            var kind = shape.get_string_member_with_default ("placeholder", "");
-            if (kind == "" || kind == "dt" || kind == "ftr" || kind == "sldNum" || kind == "pic"
-                || shape.has_member ("table") || shape.has_member ("chart") || shape.has_member ("media")) {
-                continue;
-            }
-            var here = shape.get_int_member ("id");
-            if (passed) {
-                var result = yield session.execute ("text.edit", "{\"id\":%lld}".printf (here));
-                on_edited (result.state);
-                slide_view.refresh ();
-                slide_view.grab_focus ();
-                return result.ok;
-            }
-            passed = here == id;
-        }
-        return false;
     }
 
     // Selects a match of Find on its slide, so it is seen and can be typed over.
@@ -1831,7 +1801,9 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         yield rebuild_sorter (result.state, select);
     }
 
-    private async void rebuild_sorter (Json.Object? state, int select) {
+    private bool following_engine = false;
+
+    private async void rebuild_sorter (Json.Object? state, int select, bool follow = false) {
         slide_total = state != null ? (int) state.get_int_member ("slides") : slide_total;
         var size = yield session.slide_size ();
         var focus = get_focus ();
@@ -1842,7 +1814,9 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         }
         var target = sorter.get_row_at_index (int.min (select, slide_total - 1));
         if (target != null) {
+            following_engine = follow;
             sorter.select_row (target);
+            following_engine = false;
             if (had_focus) {
                 target.grab_focus ();
             }
@@ -2058,13 +2032,15 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         }
         var current = (int) state.get_int_member_with_default ("currentSlide", 0);
         if ((int) state.get_int_member ("slides") != sorter_length) {
-            yield rebuild_sorter (state, current);
+            yield rebuild_sorter (state, current, true);
             return;
         }
         for (int i = 0; i < slide_total; i++) {
             refresh_thumbnail (sorter.get_row_at_index (i));
         }
+        following_engine = current == (int) state.get_int_member_with_default ("currentSlide", -1);
         select_slide (current);
+        following_engine = false;
         yield update_texts ();
         update_status ();
     }

@@ -152,6 +152,20 @@ private async void check_chart_and_history (Lectern.Application app) {
     var table = objects.get_object_element (1).get_object_member ("table");
     assert (table.get_int_member ("rows") == 2 && table.get_int_member ("cols") == 4);
 
+    // Ctrl+Enter goes from placeholder to placeholder and then to a new slide, which the list follows.
+    assert ((yield window.engine.execute ("slide.new", "{\"layout\":\"Title and Content\"}")).ok);
+    var layout = yield window.engine.execute ("slide.inspect", "{}");
+    var before = (int) layout.state.get_int_member ("slides");
+    var title = Json.from_string (layout.result).get_object ().get_array_member ("shapes").get_object_element (0);
+    var edit = yield window.engine.execute ("text.edit", "{\"id\":%lld}".printf (title.get_int_member ("id")));
+    assert (edit.ok);
+    yield window.canvas.send_key ("Enter", false, false, true);
+    yield window.canvas.send_key ("Enter", false, false, true);
+    yield settle (900);
+    assert (window.slide_count == before + 1 && window.sorter_length == window.slide_count);
+    var after = yield window.engine.execute ("slide.inspect", "{}");
+    assert (after.state.get_boolean_member ("editingText"));
+
     // Find and Replace reaches the slides.
     var finder = new Lectern.DeckFinder (window.engine);
     window.notes_text = "colour colour";
