@@ -38,7 +38,11 @@ public class Lectern.Engine.Session : OculusCraft.EngineSession {
 
     // Static, so it holds no reference to the session: a lambda here would capture `this` before it exists.
     private static Object create_handle () {
-        return new Handle ();
+        var handle = new Handle ();
+        // Comments are signed with the user's name, as in other office apps.
+        var name = Environment.get_real_name ();
+        handle.engine.set_author (name != "Unknown" ? name : Environment.get_user_name ());
+        return handle;
     }
 
     private async void on_engine (owned JobFunc func) {

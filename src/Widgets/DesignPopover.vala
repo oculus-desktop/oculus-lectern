@@ -47,7 +47,7 @@ public class Lectern.DesignPopover : Gtk.Popover {
             var label = preset == "widescreen" ? _("Widescreen 16:9") : _("Standard 4:3");
             var button = new Gtk.Button.with_label (label);
             var name = preset;
-            button.clicked.connect (() => apply.begin ("design.slideSize", "{\"preset\":\"%s\",\"scale\":\"maximize\"}".printf (name)));
+            button.clicked.connect (() => apply.begin ("design.slideSize", "{\"preset\":\"%s\",\"scale\":\"ensureFit\"}".printf (name)));
             sizes.append (button);
         }
         box.append (sizes);

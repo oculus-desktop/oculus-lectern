@@ -22,6 +22,7 @@ pub fn snapshot(session: &Session) -> Value {
         "slideWidth": size.width,
         "slideHeight": size.height,
         "currentSlide": doc.selection.slide,
+        "hiddenSlides": doc.doc.slides.iter().enumerate().filter(|(_, s)| s.hidden).map(|(i, _)| i).collect::<Vec<_>>(),
         "selectedSlides": doc.selection.slides.len(),
         "selectedShapes": doc.selection.shapes,
         "editingText": doc.selection.text.is_some(),
@@ -74,7 +75,7 @@ fn overlay(doc: &deckcraft_engine::DocState) -> Value {
                     .collect(),
             )
         })
-        .unwrap_or_default();
+        .unwrap_or_else(|| selected_cells(doc));
     // The rotation handle of a single selected shape, above its top edge in the rotated frame (as the engine hit-tests it).
     let rotate = match doc.selected_shapes().as_slice() {
         [shape] => {
@@ -86,17 +87,26 @@ fn overlay(doc: &deckcraft_engine::DocState) -> Value {
         }
         _ => Value::Null,
     };
-    // Empty picture and content placeholders, by their centres: the editor offers "add a picture" there.
-    let pictures: Vec<Value> = doc
-        .shapes()
+    // Empty picture and content placeholders, by their centres: the editor offers "add a picture" there, unless
+    // another object lies over that spot and a click there is meant for it.
+    let shapes = doc.shapes();
+    let frame = |shape: &deckcraft_model::Shape| deckcraft_engine::cmd::xfrm_of(&doc.doc, &doc.selection, shape);
+    let pictures: Vec<Value> = shapes
         .iter()
-        .filter(|shape| {
-            shape.ph_type().is_some_and(|k| matches!(k, deckcraft_model::PhType::Picture | deckcraft_model::PhType::Obj))
+        .enumerate()
+        .filter(|(_, shape)| {
+            shape.kind == deckcraft_model::ShapeKind::Shape
+                && shape.ph_type().is_some_and(|k| matches!(k, deckcraft_model::PhType::Picture | deckcraft_model::PhType::Obj))
                 && shape.text.as_ref().is_none_or(|t| t.is_empty())
         })
-        .map(|shape| {
-            let x = deckcraft_engine::cmd::xfrm_of(&doc.doc, &doc.selection, shape);
-            json!([x.x + x.w / 2.0, x.y + x.h / 2.0])
+        .filter_map(|(i, shape)| {
+            let x = frame(shape);
+            let (cx, cy) = (x.x + x.w / 2.0, x.y + x.h / 2.0);
+            let covered = shapes.iter().skip(i + 1).any(|above| {
+                let f = frame(above);
+                !above.hidden && cx >= f.x && cx <= f.x + f.w && cy >= f.y && cy <= f.y + f.h
+            });
+            (!covered).then(|| json!([cx, cy]))
         })
         .collect();
     // Tables, by their boxes: a right click there first puts the caret in the cell.
@@ -110,4 +120,23 @@ fn overlay(doc: &deckcraft_engine::DocState) -> Value {
         })
         .collect();
     json!({ "boxes": boxes, "caret": caret, "rotate": rotate, "pictures": pictures, "highlight": highlight, "tables": tables })
+}
+
+/// The quads of the table cells selected as a block, drawn like a text selection.
+fn selected_cells(doc: &deckcraft_engine::DocState) -> Vec<Value> {
+    use deckcraft_engine::cmd::table::{cell_block, table_frame};
+    use deckcraft_geom::Point;
+    let Some((id, from, to)) = doc.selection.cells else { return Vec::new() };
+    let Some(shape) = doc.shape(id) else { return Vec::new() };
+    let (Some(frame), deckcraft_model::ShapeKind::Table(table)) = (table_frame(doc, shape), &shape.kind) else { return Vec::new() };
+    let (a, b) = cell_block(table, from, to);
+    frame
+        .cells
+        .iter()
+        .filter(|(r, c, _)| (a.0.min(b.0)..=a.0.max(b.0)).contains(r) && (a.1.min(b.1)..=a.1.max(b.1)).contains(c))
+        .map(|(_, _, r)| {
+            let corners = [Point::new(r.x0, r.y0), Point::new(r.x1, r.y0), Point::new(r.x1, r.y1), Point::new(r.x0, r.y1)];
+            Value::Array(corners.iter().map(|c| { let p = frame.affine * *c; json!([p.x, p.y]) }).collect())
+        })
+        .collect()
 }

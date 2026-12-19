@@ -103,7 +103,15 @@ public class Lectern.CommentsPopover : Gtk.Popover {
             text.add_css_class (Granite.CssClass.DIM);
         }
         var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
-        top.append (head);
+        var who = new Gtk.Box (Gtk.Orientation.VERTICAL, 0) { hexpand = true };
+        who.append (head);
+        var made = new DateTime.from_iso8601 (comment.get_string_member_with_default ("date", ""), new TimeZone.utc ());
+        if (made != null) {
+            var when = new Gtk.Label (Granite.DateTime.get_relative_datetime (made.to_local ())) { xalign = 0 };
+            when.add_css_class (Granite.CssClass.DIM);
+            who.append (when);
+        }
+        top.append (who);
         var resolve = new Gtk.ToggleButton () { icon_name = "object-select-symbolic", active = resolved, tooltip_text = _("Resolved") };
         resolve.add_css_class ("flat");
         resolve.update_property (Gtk.AccessibleProperty.LABEL, _("Resolved"), -1);

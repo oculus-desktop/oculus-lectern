@@ -129,6 +129,11 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         var secondary = new Gtk.GestureClick () { button = Gdk.BUTTON_SECONDARY };
         secondary.pressed.connect ((n, x, y) => {
             grab_focus ();
+            // A right click on selected cells keeps them selected, for the menu to act on.
+            if (table_at (x, y) && highlighted_at (x, y)) {
+                open_context_menu (x, y);
+                return;
+            }
             // In a table the menu acts on a cell, so the caret goes to the one clicked first.
             if (table_at (x, y)) {
                 send_pointer ("down", x, y, 0);
@@ -246,6 +251,25 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         for (int i = 0; i * 4 + 3 < tables.length; i++) {
             if (sx >= tables[i * 4] && sx <= tables[i * 4] + tables[i * 4 + 2]
                 && sy >= tables[i * 4 + 1] && sy <= tables[i * 4 + 1] + tables[i * 4 + 3]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Whether the point is in the selected text or table cells (by each quad's bounds).
+    private bool highlighted_at (double x, double y) {
+        double sx, sy;
+        to_slide (x, y, out sx, out sy);
+        for (int q = 0; q * 8 + 7 < highlight.length; q++) {
+            double left = highlight[q * 8], right = left, top = highlight[q * 8 + 1], bottom = top;
+            for (int c = 1; c < 4; c++) {
+                left = double.min (left, highlight[q * 8 + c * 2]);
+                right = double.max (right, highlight[q * 8 + c * 2]);
+                top = double.min (top, highlight[q * 8 + c * 2 + 1]);
+                bottom = double.max (bottom, highlight[q * 8 + c * 2 + 1]);
+            }
+            if (sx >= left && sx <= right && sy >= top && sy <= bottom) {
                 return true;
             }
         }
@@ -548,6 +572,18 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
             table_menu.append (_("Insert Column Right"), "win.table::insertColumnRight");
             table_menu.append (_("Delete Row"), "win.table::deleteRow");
             table_menu.append (_("Delete Column"), "win.table::deleteColumn");
+            table_menu.append (_("Merge Cells"), "win.table::merge");
+            table_menu.append (_("Split Cell"), "win.table::split");
+            var borders = new Menu ();
+            borders.append (_("All Borders"), "win.table::borders:all");
+            borders.append (_("Outside Borders"), "win.table::borders:outside");
+            borders.append (_("Inside Borders"), "win.table::borders:inside");
+            borders.append (_("Top Border"), "win.table::borders:top");
+            borders.append (_("Bottom Border"), "win.table::borders:bottom");
+            borders.append (_("Left Border"), "win.table::borders:left");
+            borders.append (_("Right Border"), "win.table::borders:right");
+            borders.append (_("No Border"), "win.table::borders:none");
+            table_menu.append_submenu (_("Cell Borders"), borders);
         }
         context_menu.pointing_to = { (int) x, (int) y, 1, 1 };
         context_menu.popup ();

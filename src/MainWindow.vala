@@ -229,7 +229,22 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             tooltip_markup = OculusCraft.Application.accel_tooltip ("win.present", _("Start the slide show"))
         };
         present_button.add_css_class (Granite.CssClass.SUGGESTED);
-        header.pack_end (present_button);
+        var show_menu = new Menu ();
+        show_menu.append (_("From the First Slide"), "win.present");
+        show_menu.append (_("From this Slide"), "win.present-current");
+        show_menu.append (_("With the Presenter View"), "win.present-presenter");
+        var show_button = new Gtk.MenuButton () {
+            icon_name = "pan-down-symbolic",
+            menu_model = show_menu,
+            tooltip_text = _("More ways to present")
+        };
+        show_button.add_css_class (Granite.CssClass.SUGGESTED);
+        show_button.update_property (Gtk.AccessibleProperty.LABEL, _("Presentation options"), -1);
+        var present_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        present_box.add_css_class ("linked");
+        present_box.append (present_button);
+        present_box.append (show_button);
+        header.pack_end (present_box);
 
         var insert_menu = new Menu ();
         insert_menu.append (_("Text Box"), "win.insert::textBox");
@@ -339,6 +354,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         slide_menu.append (_("Change Layout…"), "win.change-layout");
         slide_menu.append (_("Duplicate Slide"), "win.duplicate-slide");
         slide_menu.append (_("Delete Slide"), "win.delete-slide");
+        slide_menu.append (_("Hide Slide"), "win.hide-slide");
         var order_menu = new Menu ();
         order_menu.append (_("Move Slide Up"), "win.move-slide-up");
         order_menu.append (_("Move Slide Down"), "win.move-slide-down");
@@ -419,7 +435,8 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
                 note_notes_changed ();
             }
         });
-        var notes_scroller = new Gtk.ScrolledWindow () { child = notes_overlay, min_content_height = 72, max_content_height = 160, propagate_natural_height = true };
+        // A fixed height: one that followed the notes would rescale the slide from one slide to the next.
+        var notes_scroller = new Gtk.ScrolledWindow () { child = notes_overlay, height_request = 96 };
         notes_scroller.add_css_class (Granite.STYLE_CLASS_VIEW);
         notes_revealer.child = notes_scroller;
         var stage = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
@@ -477,6 +494,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
 
         stack.add_named (welcome, "welcome");
         stack.add_named (deck_box, "deck");
+        stack.vhomogeneous = false;
         toast_overlay.child = stack;
         child = toast_overlay;
 
@@ -577,8 +595,17 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         presenter_show.activate.connect (() => present_with_presenter ());
         add_action (presenter_show);
 
+        // Checked while the slide on screen is hidden from the show.
+        var hide_slide = new SimpleAction.stateful ("hide-slide", null, new Variant.boolean (false));
+        hide_slide.set_enabled (false);
+        hide_slide.activate.connect (() => run_format.begin ("slide.hide", "{}"));
+        add_action (hide_slide);
+
         var table_op = new SimpleAction ("table", VariantType.STRING);
-        table_op.activate.connect ((parameter) => run_format.begin ("table." + parameter.get_string (), "{}"));
+        table_op.activate.connect ((parameter) => {
+            var op = parameter.get_string ().split (":", 2);
+            run_format.begin ("table." + op[0], op.length == 2 ? "{\"which\":\"%s\"}".printf (op[1]) : "{}");
+        });
         add_action (table_op);
 
         var spelling = new SimpleAction ("spelling", null);
@@ -886,6 +913,13 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         return result.ok ? null : (result.error ?? _("The presentation could not be saved."));
     }
 
+    // A recovered deck kept its old name until now; the header follows the file it was saved to.
+    protected override void saved (string path) {
+        var name = Path.get_basename (path);
+        var dot = name.last_index_of_char ('.');
+        title_label.label = dot > 0 ? name.substring (0, dot) : name;
+    }
+
     // A copy for crash recovery: exported as a Lectern file, leaving the document, its path and its dirty flag alone.
     protected override async bool engine_snapshot (string path) {
         var result = yield session.execute ("file.export", params_json ("path", path, "deckcraft"));
@@ -921,6 +955,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         if (state == null) {
             return;
         }
+        mark_hidden (state);
         slide_view.set_overlay (state);
         if (state.has_member ("selectedShapes")) {
             var selected = state.get_array_member ("selectedShapes");
@@ -945,7 +980,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         animation_button.sensitive = true;
         shape_button.sensitive = true;
         comments_button.sensitive = true;
-        foreach (var entry in new string[] { "save", "save-as", "export-pdf", "print", "new-slide", "duplicate-slide", "delete-slide", "move-slide-up", "move-slide-down", "insert", "diagram", "edit-diagram", "decorative-text", "chart-data", "link", "remove-link", "spelling", "thesaurus", "new-slide-layout", "slide-layout", "change-layout", "present", "present-current", "present-presenter" }) {
+        foreach (var entry in new string[] { "save", "save-as", "export-pdf", "print", "new-slide", "duplicate-slide", "delete-slide", "move-slide-up", "move-slide-down", "insert", "diagram", "edit-diagram", "decorative-text", "chart-data", "link", "remove-link", "spelling", "thesaurus", "new-slide-layout", "slide-layout", "change-layout", "present", "present-current", "present-presenter", "hide-slide" }) {
             ((SimpleAction) lookup_action (entry)).set_enabled (true);
         }
         slide_total = state != null ? (int) state.get_int_member ("slides") : 0;
@@ -1012,8 +1047,37 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         var row_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6) { margin_top = 6, margin_bottom = 6, margin_start = 6, margin_end = 6 };
         row_box.append (number);
         row_box.append (picture);
+        mark_row (row_box, index);
         add_reordering (row_box, index);
         return row_box;
+    }
+
+    private int[] hidden_slides = {};
+
+    // A hidden slide is faded and its number struck through in the list, as in other presentation apps.
+    private void mark_row (Gtk.Widget row_box, int index) {
+        var number = (Gtk.Label) row_box.get_first_child ();
+        var hidden = index in hidden_slides;
+        row_box.opacity = hidden ? 0.45 : 1.0;
+        var strike = new Pango.AttrList ();
+        strike.insert (Pango.attr_strikethrough_new (hidden));
+        number.attributes = strike;
+        row_box.tooltip_text = hidden ? _("Hidden slide") : null;
+    }
+
+    private void mark_hidden (Json.Object state) {
+        if (!state.has_member ("hiddenSlides")) {
+            return;
+        }
+        hidden_slides = {};
+        foreach (var node in state.get_array_member ("hiddenSlides").get_elements ()) {
+            hidden_slides += (int) node.get_int ();
+        }
+        for (int i = 0; sorter.get_row_at_index (i) != null; i++) {
+            mark_row (sorter.get_row_at_index (i).child, i);
+        }
+        var current = (int) state.get_int_member_with_default ("currentSlide", 0);
+        ((SimpleAction) lookup_action ("hide-slide")).set_state (new Variant.boolean (current in hidden_slides));
     }
 
     // A slide dragged onto another takes its place (Move Up and Move Down do the same without a pointer).
@@ -1353,6 +1417,9 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         }
         return result.ok;
     }
+
+    /** The name in the header bar (test access). */
+    public string header_title { get { return title_label.label; } }
 
     /** The open spelling dialog, if any (test access). */
     public SpellingDialog? spelling_dialog { get; private set; default = null; }
@@ -1950,13 +2017,14 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         var x = (size.width - w) / 2;
         var y = (size.height - h) / 2;
         // A table or chart takes the place of the slide's empty content placeholder, as in PowerPoint.
+        var placeholder = "";
         if (big) {
             var shapes = yield slide_shapes ();
             for (int i = 0; shapes != null && i < shapes.get_length (); i++) {
                 var shape = shapes.get_object_element (i);
                 var ph = shape.get_string_member_with_default ("placeholder", "");
                 if ((ph != "obj" && ph != "body" && ph != "tbl" && ph != "chart") || shape.has_member ("text")
-                    || shape.has_member ("table") || shape.has_member ("chart") || shape.has_member ("media")) {
+                    || shape.get_string_member_with_default ("kind", "") != "placeholder") {
                     continue;
                 }
                 var box = shape.get_array_member ("box");
@@ -1964,7 +2032,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
                 y = box.get_double_element (1);
                 w = box.get_double_element (2);
                 h = table ? double.min (h, box.get_double_element (3)) : box.get_double_element (3);
-                yield session.execute ("edit.delete", "{\"ids\":[%lld]}".printf (shape.get_int_member ("id")));
+                placeholder = ",\"placeholder\":%lld".printf (shape.get_int_member ("id"));
                 break;
             }
         }
@@ -1978,10 +2046,15 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             case "chart:bar":
             case "chart:line":
             case "chart:pie":
-                result = yield session.execute ("insert.chart", "{\"type\":\"%s\",\"rect\":%s}".printf (kind.substring (6), rect));
+                result = yield session.execute ("insert.chart", "{\"type\":\"%s\",\"rect\":%s%s}".printf (kind.substring (6), rect, placeholder));
                 break;
             case "table":
-                result = yield session.execute ("insert.table", "{\"rows\":%d,\"cols\":%d,\"rect\":%s}".printf (rows, cols, rect));
+                result = yield session.execute ("insert.table", "{\"rows\":%d,\"cols\":%d,\"rect\":%s%s}".printf (rows, cols, rect, placeholder));
+                // Typing goes straight into the first cell, as in PowerPoint.
+                var made = result.ok && result.result != null ? parse_object (result.result) : null;
+                if (made != null) {
+                    result = yield session.execute ("text.edit", "{\"id\":%lld,\"cell\":[0,0]}".printf (made.get_int_member ("id")));
+                }
                 break;
             default:
                 result = yield session.execute ("shape.insert", "{\"preset\":\"%s\",\"rect\":%s}".printf (kind, rect));
@@ -2105,12 +2178,10 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         grid.shortcut (_("Go to a Slide (during the show)"), null, "Return");
         grid.section (_("Slides"));
         grid.shortcut (_("New Slide"), "win.new-slide", null);
-        grid.shortcut (_("Preferences"), "win.preferences", null);
         grid.shortcut (_("Duplicate Slide"), "win.duplicate-slide", null);
-        grid.shortcut (_("Delete Slide"), "win.delete-slide", null);
         grid.shortcut (_("New Slide (in the slide list)"), null, "Return");
         grid.shortcut (_("Delete Slides (in the slide list)"), null, "Delete");
-        grid.shortcut (_("Cut, Copy and Paste Slides (in the slide list)"), null, "<Control>x <Control>c <Control>v");
+        grid.shortcut (_("Cut, Copy and Paste Slides (in the slide list)"), null, _("Ctrl+X, Ctrl+C, Ctrl+V"));
         grid.shortcut (_("Slide menu (in the slide list)"), null, "<Shift>F10");
         grid.section (_("On the Slide"));
         grid.shortcut (_("Next Object"), null, "Tab");
@@ -2132,6 +2203,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         grid.shortcut (_("Reset Zoom"), "win.zoom-reset", null);
         grid.section (_("General"));
         grid.shortcut (_("Keyboard Shortcuts"), "win.shortcuts", null);
+        grid.shortcut (_("Preferences"), "win.preferences", null);
         show_shortcuts_panel (grid);
     }
 

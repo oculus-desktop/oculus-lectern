@@ -71,6 +71,19 @@ pub extern "C" fn lc_session_new() -> *mut LcSession {
     .unwrap_or(std::ptr::null_mut())
 }
 
+/// The name new comments and replies are signed with.
+///
+/// # Safety
+/// `session` must be valid and `name` NUL-terminated.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lc_session_set_author(session: *mut LcSession, name: *const c_char) {
+    // SAFETY: pointers are valid or null per the contract.
+    let (Some(s), Some(name)) = (unsafe { session.as_mut() }, unsafe { text(name) }) else { return };
+    if !name.is_empty() {
+        s.session.prefs.author = name.chars().take(256).collect();
+    }
+}
+
 /// Opens a presentation (`.pptx`, `.potx`, `.ppsx`, `.ppt`, `.deckcraft`), replacing the current one only on
 /// success. The JSON result carries the slide count and anything the file lost on the way in.
 ///
@@ -381,6 +394,54 @@ mod tests {
             assert_eq!(state["canUndo"], json!(true));
             assert_eq!(lc_session_run(s, cs("edit.undo").as_ptr(), std::ptr::null()), LC_OK);
             assert_eq!(lc_session_slide_count(s), before);
+            lc_session_free(s);
+        }
+    }
+
+    unsafe fn overlay(s: *mut LcSession) -> Value {
+        let state: Value = serde_json::from_str(&unsafe { take(lc_session_state(s)) }).unwrap();
+        state["overlay"].clone()
+    }
+
+    unsafe fn run(s: *mut LcSession, id: &str, params: Value) {
+        let status = unsafe { lc_session_run(s, cs(id).as_ptr(), cs(&params.to_string()).as_ptr()) };
+        assert_eq!(status, LC_OK, "{id}: {:?}", unsafe { CStr::from_ptr(lc_session_error(s)) });
+    }
+
+    unsafe fn content_placeholder(s: *mut LcSession) -> u64 {
+        unsafe { run(s, "slide.new", json!({})) };
+        let e = unsafe { &mut *s };
+        let slide = e.session.active().unwrap().current_slide().unwrap();
+        u64::from(slide.shapes.iter().find(|x| x.ph.is_some() && x.kind_name() == "placeholder" && x.text.as_ref().is_none_or(|t| t.is_empty())
+            && x.ph.as_ref().unwrap().kind == deckcraft_model::PhType::Obj).unwrap().id.0)
+    }
+
+    #[test]
+    fn the_picture_button_is_only_on_an_empty_uncovered_placeholder() {
+        unsafe {
+            let s = lc_session_new();
+            assert_eq!(lc_session_new_deck(s, std::ptr::null()), LC_OK);
+            let ph = content_placeholder(s);
+            assert_eq!(overlay(s)["pictures"].as_array().unwrap().len(), 1);
+            // A shape lying over it: the click belongs to the shape.
+            run(s, "shape.insert", json!({"preset": "rect", "rect": [0, 0, 960, 540]}));
+            assert_eq!(overlay(s)["pictures"], json!([]));
+            run(s, "edit.undo", json!({}));
+            run(s, "insert.chart", json!({"placeholder": ph}));
+            assert_eq!(overlay(s)["pictures"], json!([]), "a placeholder holding a chart is not empty");
+            lc_session_free(s);
+        }
+    }
+
+    #[test]
+    fn selected_table_cells_are_highlighted() {
+        unsafe {
+            let s = lc_session_new();
+            assert_eq!(lc_session_new_deck(s, std::ptr::null()), LC_OK);
+            run(s, "insert.table", json!({"rows": 3, "cols": 3}));
+            assert_eq!(overlay(s)["highlight"], json!([]));
+            run(s, "table.selectCells", json!({"from": [0, 0], "to": [1, 1]}));
+            assert_eq!(overlay(s)["highlight"].as_array().unwrap().len(), 4);
             lc_session_free(s);
         }
     }

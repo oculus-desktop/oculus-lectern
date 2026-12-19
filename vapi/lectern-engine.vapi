@@ -46,6 +46,7 @@ namespace LecternEngine {
     public class Session {
         [CCode (cname = "lc_session_new")]
         public Session ();
+        public void set_author (string name);
         public int open (string path);
         public int new_deck (string? params_json);
         public unowned string? error ();

@@ -91,6 +91,10 @@ private async void check_recovery (Lectern.Application app) {
     assert (copy.document_name == "Kept Deck");
     assert (copy.suggested_name ("pptx") == "Kept Deck.pptx");
     assert (FileUtils.test (path, FileTest.EXISTS));
+    // Saved somewhere, the header takes the new file's name.
+    var saved = Path.build_filename (DirUtils.make_tmp ("lectern-recover-XXXXXX"), "Saved Deck.pptx");
+    assert (yield copy.save_to (saved));
+    assert (copy.header_title == "Saved Deck");
     copy.force_close ();
     window.force_close ();
 }
@@ -151,6 +155,78 @@ private async void check_chart_and_history (Lectern.Application app) {
     assert (objects.get_length () == 2);
     var table = objects.get_object_element (1).get_object_member ("table");
     assert (table.get_int_member ("rows") == 2 && table.get_int_member ("cols") == 4);
+    // The caret is in the first cell, and one Undo brings the empty placeholder back.
+    var typing = yield window.engine.execute ("text.insert", "{\"text\":\"Cell one\"}");
+    assert (typing.ok);
+    assert ((yield window.engine.execute ("text.exit")).ok);
+    // Two cells selected and merged from the menu's action; a table's Shape fill goes to its cells.
+    var table_id = objects.get_object_element (1).get_int_member ("id");
+    assert ((yield window.engine.execute ("table.selectCells", "{\"id\":%lld,\"from\":[1,0],\"to\":[1,1]}".printf (table_id))).ok);
+    window.activate_action ("table", new Variant.string ("merge"));
+    yield settle (500);
+    window.activate_action ("table", new Variant.string ("borders:outside"));
+    yield settle (500);
+    assert ((yield window.shape_popover.run ("shape.fill", "{\"color\":\"#c0392b\"}")));
+    var merged = yield window.engine.execute ("shape.inspect", "{\"id\":%lld}".printf (table_id));
+    assert (merged.result.contains ("\"gridSpan\":2") && merged.result.contains ("192"));
+    for (int k = 0; k < 5; k++) {  // fill, borders, merge, typing, table
+        window.activate_action ("undo", null);
+        yield settle (400);
+    }
+    var undone = yield window.engine.execute ("slide.inspect", "{}");
+    var left = Json.from_string (undone.result).get_object ().get_array_member ("shapes");
+    assert (left.get_length () == 2 && !left.get_object_element (1).has_member ("table"));
+
+    // Hide Slide marks the slide, and unhides it again.
+    window.activate_action ("hide-slide", null);
+    yield settle (500);
+    assert (window.lookup_action ("hide-slide").get_state ().get_boolean ());
+    window.activate_action ("hide-slide", null);
+    yield settle (500);
+    assert (!window.lookup_action ("hide-slide").get_state ().get_boolean ());
+
+    // The show ends on a screen that says so; a link that can't be opened is reported on screen.
+    window.activate_action ("present-current", null);
+    for (int i = 0; i < 50 && (window.show == null || !window.show.ready); i++) {
+        yield settle (100);
+    }
+    window.show.open_link ("no-such-scheme://video");
+    yield settle (1500);
+    assert (window.show.notice.contains ("no-such-scheme://video"));
+    window.show.go_to (window.slide_count - 1);
+    yield settle (900);
+    window.show.next ();
+    yield settle (900);
+    assert (window.show != null && window.show.at_end);
+    screenshot (window.show, "show-end");
+    window.show.previous ();
+    yield settle (500);
+    assert (!window.show.at_end && window.show.current == window.slide_count - 1);
+    window.show.next ();
+    yield settle (900);
+    assert (window.show != null && window.show.at_end);
+    window.show.next ();
+    yield settle (700);
+    assert (window.show == null);
+
+    // Spell check deletes a repeated word.
+    var repeated = yield window.engine.execute ("insert.textBox", "{\"text\":\"over the the hill\"}");
+    assert (repeated.ok);
+    assert (yield window.check_spelling ());
+    for (int i = 0; i < 20 && window.spelling_dialog.word != "the"; i++) {
+        window.spelling_dialog.response (Gtk.ResponseType.NO);
+    }
+    window.spelling_dialog.response (Gtk.ResponseType.ACCEPT);
+    yield settle (900);
+    window.spelling_dialog.response (Gtk.ResponseType.CLOSE);
+    var spelled = yield window.engine.execute ("shape.inspect",
+        "{\"id\":%lld}".printf (Json.from_string (repeated.result).get_object ().get_int_member ("id")));
+    assert (!spelled.result.contains ("the the") && spelled.result.contains ("the"));
+
+    // A comment carries the user's name.
+    assert ((yield window.comments_popover.add_comment_text ("Check this")));
+    var comments = yield window.engine.execute ("comment.list", "{}");
+    assert (!comments.result.contains ("\"Presenter\""));
 
     // Ctrl+Enter goes from placeholder to placeholder and then to a new slide, which the list follows.
     assert ((yield window.engine.execute ("slide.new", "{\"layout\":\"Title and Content\"}")).ok);
@@ -234,7 +310,10 @@ private async void drive (Lectern.Application app) {
 
     var second = new Lectern.MainWindow (app);
     second.present ();
-    second.open_file (File.new_for_path (copy));
+    // Under another name: a file that is already open is shown in its own window instead of opened twice.
+    var reopened = Path.build_filename (folder, "reopened.pptx");
+    assert (File.new_for_path (copy).copy (File.new_for_path (reopened), FileCopyFlags.NONE));
+    second.open_file (File.new_for_path (reopened));
     for (int i = 0; i < 50 && !second.has_document; i++) {
         yield settle (100);
     }

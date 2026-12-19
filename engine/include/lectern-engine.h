@@ -30,6 +30,8 @@ typedef struct {
 const char *lc_version (void);
 
 LcSession  *lc_session_new (void);                         /* one blank presentation */
+/* The name new comments and replies are signed with. */
+void        lc_session_set_author (LcSession *session, const char *name);
 void        lc_session_free (LcSession *session);
 int         lc_session_open (LcSession *session, const char *path);
 /* params_json: file.new's (theme, template, size, blank), or NULL. */

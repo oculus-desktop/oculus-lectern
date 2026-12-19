@@ -229,6 +229,17 @@ public class Lectern.ShapePopover : Gtk.Popover {
 
     /** Runs a formatting command on the selection; false when the engine refused it. */
     public async bool run (string command, string params) {
+        // A table is filled and outlined by its cells: the selected ones, else all of them.
+        if ((command == "shape.fill" || command == "shape.line") && yield table_selected ()) {
+            if (command == "shape.fill") {
+                command = "table.cellFill";
+            } else {
+                command = "table.borders";
+                if (params.contains ("\"none\"")) {
+                    params = "{\"which\":\"none\"}";
+                }
+            }
+        }
         var result = yield session.execute (command, params);
         if (result.ok) {
             changed (result.state);
@@ -237,6 +248,21 @@ public class Lectern.ShapePopover : Gtk.Popover {
             refused ();
         }
         return result.ok;
+    }
+
+    private async bool table_selected () {
+        var result = yield session.execute ("shape.inspect", "{}");
+        if (!result.ok || result.result == null) {
+            return false;
+        }
+        try {
+            var root = Json.from_string (result.result).get_object ();
+            var shape = root.has_member ("shape") ? root.get_object_member ("shape") : null;
+            var kind = shape != null && shape.has_member ("kind") ? shape.get_object_member ("kind") : null;
+            return kind != null && kind.get_string_member_with_default ("type", "") == "table";
+        } catch (Error e) {
+            return false;
+        }
     }
 
     private async void set_position_size (double x, double y, double w, double h) {
