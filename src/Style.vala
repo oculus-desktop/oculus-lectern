@@ -18,17 +18,17 @@ namespace Lectern.Style {
 
             /* The colour the selected shape has now. */
             button.lectern-chosen {
-                box-shadow: 0 0 0 2px @accent_color;
+                box-shadow: 0 0 0 2px var(--accent-color, @accent_color);
             }
 
             /* The selected slide in the sorter: accent tint plus an accent bar, in light and dark. */
             .navigation-sidebar row:selected {
-                background-color: alpha(@accent_color, 0.22);
-                box-shadow: inset 4px 0 0 @accent_color;
+                background-color: alpha(var(--accent-color, @accent_color), 0.22);
+                box-shadow: inset 4px 0 0 var(--accent-color, @accent_color);
             }
 
             .navigation-sidebar row:selected .lectern-slide {
-                box-shadow: 0 0 0 2px @accent_color;
+                box-shadow: 0 0 0 2px var(--accent-color, @accent_color);
             }
 
             .lectern-slide {
@@ -39,7 +39,7 @@ namespace Lectern.Style {
 
             /* Keyboard focus on the slide is visible, as it is on any other control. */
             .lectern-canvas:focus-visible {
-                outline: 2px solid @accent_color;
+                outline: 2px solid var(--accent-color, @accent_color);
                 outline-offset: -2px;
             }
         """, brand ());
