@@ -176,6 +176,8 @@ public class Lectern.Engine.Session : OculusCraft.EngineSession {
         public int64 shape { get; set; }
         public bool video { get; set; }
         public string path { get; set; default = ""; }
+        /** The address of a video that is only linked (an online one); empty for an embedded clip. */
+        public string link { get; set; default = ""; }
         /** x, y, width, height in slide points. */
         public double x { get; set; }
         public double y { get; set; }
@@ -206,6 +208,7 @@ public class Lectern.Engine.Session : OculusCraft.EngineSession {
                 clips += new MediaInfo () {
                     shape = o.get_int_member ("shape"),
                     video = o.get_boolean_member ("video"), path = o.get_string_member ("path"),
+                    link = o.get_string_member ("link"),
                     x = box.get_double_element (0), y = box.get_double_element (1),
                     width = box.get_double_element (2), height = box.get_double_element (3),
                     autoplay = o.get_boolean_member ("autoplay"), loop = o.get_boolean_member ("loop"),

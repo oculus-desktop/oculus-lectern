@@ -53,6 +53,10 @@ public class Lectern.MediaPlayer : Object {
     }
 
     construct {
+        // Nothing to play for a linked video: the show opens its address.
+        if (info.link != "") {
+            return;
+        }
         pipeline = Gst.ElementFactory.make ("playbin", null);
         if (pipeline == null) {
             return;

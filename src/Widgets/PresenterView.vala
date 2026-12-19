@@ -116,6 +116,9 @@ public class Lectern.PresenterView : Gtk.Window {
         // The same keys steer from here.
         var keys = new Gtk.EventControllerKey ();
         keys.key_pressed.connect ((keyval) => {
+            if (show.number_key (keyval)) {
+                return true;
+            }
             switch (keyval) {
                 case Gdk.Key.Right: case Gdk.Key.Down: case Gdk.Key.Page_Down: case Gdk.Key.space: case Gdk.Key.Return:
                     show.next ();

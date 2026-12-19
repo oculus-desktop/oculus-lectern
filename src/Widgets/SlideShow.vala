@@ -403,7 +403,9 @@ public class Lectern.SlideShow : Gtk.Window {
                 begin_stroke (x, y);
             } else if (canvas.tool == Tool.POINTER) {
                 var clip = canvas.player_at (x, y);
-                if (clip != null) {
+                if (clip != null && clip.info.link != "") {
+                    open_link (clip.info.link);
+                } else if (clip != null) {
                     clip.toggle ();
                 } else {
                     double px, py;
@@ -594,17 +596,21 @@ public class Lectern.SlideShow : Gtk.Window {
                 yield play_triggers ();
                 break;
             case "open":
-                try {
-                    AppInfo.launch_default_for_uri (step.url, null);
-                } catch (Error e) {
-                    warning ("Could not open %s: %s", step.url, e.message);
-                }
+                open_link (step.url);
                 break;
             case "exit":
                 close ();
                 break;
             default:
                 break;
+        }
+    }
+
+    private void open_link (string url) {
+        try {
+            AppInfo.launch_default_for_uri (url, null);
+        } catch (Error e) {
+            warning ("Could not open %s: %s", url, e.message);
         }
     }
 
@@ -866,7 +872,34 @@ public class Lectern.SlideShow : Gtk.Window {
         yield;
     }
 
+    // The digits of a slide number being typed, until Enter.
+    private int typed_number = 0;
+
+    /** Takes the digits of a slide number and the Enter that jumps to it; false for other keys. */
+    public bool number_key (uint keyval) {
+        var digit = -1;
+        if (keyval >= Gdk.Key.@0 && keyval <= Gdk.Key.@9) {
+            digit = (int) (keyval - Gdk.Key.@0);
+        } else if (keyval >= Gdk.Key.KP_0 && keyval <= Gdk.Key.KP_9) {
+            digit = (int) (keyval - Gdk.Key.KP_0);
+        }
+        if (digit >= 0) {
+            typed_number = int.min (typed_number * 10 + digit, 100000);
+            return true;
+        }
+        var number = typed_number;
+        typed_number = 0;
+        if (number > 0 && (keyval == Gdk.Key.Return || keyval == Gdk.Key.KP_Enter)) {
+            go_to (number.clamp (1, count) - 1);
+            return true;
+        }
+        return false;
+    }
+
     private bool on_key (uint keyval, uint keycode, Gdk.ModifierType state) {
+        if ((state & Gdk.ModifierType.CONTROL_MASK) == 0 && number_key (keyval)) {
+            return true;
+        }
         if ((state & Gdk.ModifierType.CONTROL_MASK) != 0) {
             switch (keyval) {
                 case Gdk.Key.l: set_tool (Tool.LASER); return true;

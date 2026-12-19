@@ -342,10 +342,14 @@ pub unsafe extern "C" fn lc_show_media(session: *mut LcSession, index: i32, dir:
             let ext = std::path::Path::new(&item.name).extension().and_then(|e| e.to_str()).unwrap_or("bin");
             let ext: String = ext.chars().filter(char::is_ascii_alphanumeric).collect();
             let path = std::path::Path::new(dir).join(format!("clip-{}-{}.{ext}", index, sh.id.0));
-            std::fs::write(&path, item.data.as_slice()).map_err(|e| e.to_string())?;
+            // A linked video (an online one) has no bytes here; the show opens its address instead.
+            let link = item.link.clone().filter(|_| item.data.is_empty()).unwrap_or_default();
+            if link.is_empty() {
+                std::fs::write(&path, item.data.as_slice()).map_err(|e| e.to_string())?;
+            }
             let x = sh.xfrm.unwrap_or_default();
             clips.push(json!({
-                "shape": sh.id.0, "video": clip.video, "path": path.to_string_lossy(),
+                "shape": sh.id.0, "video": clip.video, "path": path.to_string_lossy(), "link": link,
                 "box": [x.x, x.y, x.w, x.h], "autoplay": clip.autoplay, "loop": clip.loop_play,
                 "volume": clip.volume, "trimStart": clip.trim_start_ms, "trimEnd": clip.trim_end_ms,
                 "rewind": clip.rewind, "hideUntilPlayed": clip.hide_while_not_playing, "fullScreen": clip.full_screen,
@@ -370,6 +374,7 @@ mod tests {
         unsafe {
             let s = crate::lc_session_new();
             assert!(!s.is_null());
+            assert_eq!(crate::lc_session_new_deck(s, std::ptr::null()), crate::LC_OK);
             let cmd = std::ffi::CString::new("slide.new").unwrap();
             assert_eq!(crate::lc_session_run(s, cmd.as_ptr(), std::ptr::null()), crate::LC_OK);
             assert_eq!(lc_show_begin(s, 0), crate::LC_OK);
