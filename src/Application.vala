@@ -13,7 +13,7 @@ public class Lectern.Application : OculusCraft.Application {
         GLib.Intl.bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
         GLib.Intl.bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
         GLib.Intl.textdomain (GETTEXT_PACKAGE);
-        recovery = new OculusCraft.Recovery ("lectern", _("Untitled Presentation"), { "pptx" });
+        recovery = new OculusCraft.Recovery ("lectern", _("Untitled Presentation"), { "deckcraft" });
     }
 
     public Application () {

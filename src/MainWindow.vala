@@ -74,6 +74,30 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
 
     public override string? document_path { get { return deck_path; } }
 
+    // The copy being recovered, until it has loaded; its name stands in for the recovery file's.
+    private OculusCraft.Recovery.Entry? pending_recovery = null;
+
+    public override void recover (OculusCraft.Recovery.Entry entry) {
+        pending_recovery = entry;
+        base.recover (entry);
+    }
+
+    /** Writes what autosave writes (test access). */
+    public async bool write_snapshot (string path) {
+        return yield engine_snapshot (path);
+    }
+
+    /** The slides listed in the sorter (test access). */
+    public int sorter_length {
+        get {
+            var n = 0;
+            while (sorter.get_row_at_index (n) != null) {
+                n++;
+            }
+            return n;
+        }
+    }
+
     public override string[] openable_extensions { owned get { return OPENABLE; } }
 
     public override void focus_document () {
@@ -677,6 +701,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         var result = yield session.open (path);
         opening = false;
         if (!result.ok) {
+            pending_recovery = null;
             show_open_error (Path.get_basename (path), result.error ?? "");
             return;
         }
@@ -733,7 +758,10 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         deck_dirty = state.has_member ("dirty") && state.get_boolean_member ("dirty");
         deck_revision = state.has_member ("revision") ? state.get_int_member ("revision") : deck_revision;
         deck_path = state.has_member ("path") && !state.get_null_member ("path") ? state.get_string_member ("path") : null;
-        if (state.has_member ("title")) {
+        // A recovered copy keeps the name it had, not the recovery file's, until it is saved somewhere.
+        if (recovered || pending_recovery != null) {
+            deck_path = null;
+        } else if (state.has_member ("title")) {
             title_label.label = state.get_string_member ("title");
         }
         update_title ();
@@ -755,7 +783,14 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         deck_revision = state != null && state.has_member ("revision") ? state.get_int_member ("revision") : 0;
         deck_path = state != null && state.has_member ("path") && !state.get_null_member ("path")
             ? state.get_string_member ("path") : null;
-        loaded (title);
+        if (pending_recovery != null) {
+            title = pending_recovery.name;
+            deck_path = null;
+            loaded (title, true);
+            pending_recovery = null;
+        } else {
+            loaded (title);
+        }
         title_label.label = title;
 
         var size = yield session.slide_size ();
@@ -1704,13 +1739,36 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
     }
 
     private async void run_history (string command) {
+        flush_notes ();
         var result = yield session.execute (command);
         on_edited (result.state);
+        yield sync_sorter (result.state);
         slide_view.refresh ();
     }
 
+    // Undo and redo can add, remove, move or change any slide: match the list to the deck again.
+    private async void sync_sorter (Json.Object? state) {
+        if (state == null || !state.has_member ("slides")) {
+            return;
+        }
+        var current = (int) state.get_int_member_with_default ("currentSlide", 0);
+        if ((int) state.get_int_member ("slides") != sorter_length) {
+            yield rebuild_sorter (state, current);
+            return;
+        }
+        for (int i = 0; i < slide_total; i++) {
+            refresh_thumbnail (sorter.get_row_at_index (i));
+        }
+        select_slide (current);
+        yield update_texts ();
+        update_status ();
+    }
+
     private void refresh_current_thumbnail () {
-        var row = sorter.get_selected_row ();
+        refresh_thumbnail (sorter.get_selected_row ());
+    }
+
+    private void refresh_thumbnail (Gtk.ListBoxRow? row) {
         if (row != null && row.child is Gtk.Box) {
             var picture = ((Gtk.Box) row.child).get_last_child () as Gtk.Picture;
             if (picture != null) {

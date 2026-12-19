@@ -29,17 +29,9 @@ public class Lectern.ChartDataDialog : Granite.Dialog {
         get_content_area ().append (form);
         get_content_area ().append (scroller);
         var add_row = new Gtk.Button.with_label (_("Add Row"));
-        add_row.clicked.connect (() => {
-            collect ();
-            rows++;
-            rebuild ();
-        });
+        add_row.clicked.connect (() => append_row ());
         var add_column = new Gtk.Button.with_label (_("Add Series"));
-        add_column.clicked.connect (() => {
-            collect ();
-            columns++;
-            rebuild ();
-        });
+        add_column.clicked.connect (() => append_series ());
         var remove_row_button = new Gtk.Button.with_label (_("Remove Row"));
         remove_row_button.tooltip_text = _("Remove the row of the selected cell, or the last row");
         remove_row_button.clicked.connect (() => remove_row ());
@@ -84,6 +76,22 @@ public class Lectern.ChartDataDialog : Granite.Dialog {
 
     public int row_count { get { return rows; } }
     public int series_count { get { return columns; } }
+
+    /** Adds an empty category at the bottom. */
+    public void append_row () {
+        collect ();
+        rows++;
+        collect (); // grows `text` to the new size before the grid is built from it
+        rebuild ();
+    }
+
+    /** Adds an empty series on the right. */
+    public void append_series () {
+        collect ();
+        columns++;
+        collect ();
+        rebuild ();
+    }
 
     /** Drops the row of the cell last focused, or the last row. Keeps at least one. */
     public void remove_row (int index = -1) {

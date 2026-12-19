@@ -68,6 +68,75 @@ private async Spot find_shape_point (Lectern.MainWindow window) {
     return spot;
 }
 
+// Autosave writes a copy that recovery opens again under its old name.
+private async void check_recovery (Lectern.Application app) {
+    var window = new Lectern.MainWindow (app);
+    window.present ();
+    window.on_new ();
+    for (int i = 0; i < 50 && !window.has_document; i++) {
+        yield settle (100);
+    }
+    assert ((yield window.engine.execute ("slide.new", "{}")).ok);
+    var path = Lectern.Application.recovery.document_path ("ui-smoke");
+    assert (yield window.write_snapshot (path));
+    var copy = new Lectern.MainWindow (app);
+    copy.present ();
+    copy.recover (OculusCraft.Recovery.Entry () { id = "ui-smoke", name = "Kept Deck", path = path });
+    for (int i = 0; i < 50 && !copy.has_document; i++) {
+        yield settle (100);
+    }
+    yield settle (500);
+    assert (copy.has_document && copy.slide_count == 2);
+    assert (copy.has_unsaved_changes () && copy.document_path == null);
+    assert (copy.document_name == "Kept Deck");
+    assert (copy.suggested_name ("pptx") == "Kept Deck.pptx");
+    assert (FileUtils.test (path, FileTest.EXISTS));
+    copy.force_close ();
+    window.force_close ();
+}
+
+// Rows and series can be added to a chart's data; the slide list follows undo and redo.
+private async void check_chart_and_history (Lectern.Application app) {
+    var window = new Lectern.MainWindow (app);
+    window.present ();
+    window.on_new ();
+    for (int i = 0; i < 50 && !window.has_document; i++) {
+        yield settle (100);
+    }
+    yield settle (300);
+    window.activate_action ("insert", new Variant.string ("chart:pie"));
+    yield settle (700);
+    if (window.chart_dialog == null) {
+        assert (yield window.edit_chart_data ());
+    }
+    var dialog = window.chart_dialog;
+    var rows = dialog.row_count;
+    var series = dialog.series_count;
+    dialog.append_row ();
+    dialog.append_series ();
+    assert (dialog.row_count == rows + 1 && dialog.series_count == series + 1);
+    dialog.response (Gtk.ResponseType.ACCEPT);
+    yield settle (700);
+    var info = yield window.engine.execute ("slide.inspect", "{}");
+    var shapes = Json.from_string (info.result).get_object ().get_array_member ("shapes");
+    var chart = shapes.get_object_element (shapes.get_length () - 1).get_object_member ("chart");
+    assert (chart.get_array_member ("categories").get_length () == rows + 1);
+    assert (chart.get_array_member ("series").get_length () == series + 1);
+
+    window.activate_action ("new-slide", null);
+    yield settle (700);
+    window.activate_action ("delete-slide", null);
+    yield settle (700);
+    assert (window.sorter_length == 1);
+    window.activate_action ("undo", null);
+    yield settle (700);
+    assert (window.slide_count == 2 && window.sorter_length == 2);
+    window.activate_action ("redo", null);
+    yield settle (700);
+    assert (window.slide_count == 1 && window.sorter_length == 1);
+    window.force_close ();
+}
+
 private async void drive (Lectern.Application app) {
     app.hold ();
     dress ();
@@ -828,6 +897,9 @@ private async void drive (Lectern.Application app) {
             break;
         }
     }
+
+    yield check_recovery (app);
+    yield check_chart_and_history (app);
 
     second.force_close ();
     window.force_close ();
