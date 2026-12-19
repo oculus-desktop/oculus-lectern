@@ -19,8 +19,10 @@ public class Lectern.ShapePopover : Gtk.Popover {
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8) { margin_start = 12, margin_end = 12, margin_top = 12, margin_bottom = 12 };
         box.append (heading (_("Fill")));
         box.append (swatches (true));
+        box.append (theme_fill);
         box.append (heading (_("Outline")));
         box.append (swatches (false));
+        box.append (theme_line);
         var width_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         width_row.append (new Gtk.Label (_("Width")) { xalign = 0, hexpand = true });
         width_row.append (outline_width);
@@ -67,15 +69,86 @@ public class Lectern.ShapePopover : Gtk.Popover {
         size_w.update_property (Gtk.AccessibleProperty.LABEL, _("Width"), -1);
         size_h.update_property (Gtk.AccessibleProperty.LABEL, _("Height"), -1);
         box.append (grid);
-        var apply = new Gtk.Button.with_label (_("Apply Position and Size"));
+        apply = new Gtk.Button.with_label (_("Apply Position and Size"));
         apply.clicked.connect (() => set_position_size.begin (pos_x.value, pos_y.value, size_w.value, size_h.value));
         box.append (apply);
         child = box;
         notify["visible"].connect (() => {
             if (visible) {
+                load_theme.begin ();
                 read_geometry.begin ();
             }
         });
+    }
+
+    private Gtk.Button apply;
+    private Gtk.Box theme_fill = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+    private Gtk.Box theme_line = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+
+    // The theme's own colours, applied by name so they follow a change of theme.
+    private async void load_theme () {
+        var current = yield session.execute ("design.variants", "{}");
+        var gallery = yield session.execute ("design.themes", "{}");
+        if (!current.ok || !gallery.ok || current.result == null || gallery.result == null) {
+            return;
+        }
+        Json.Array? colors = null;
+        try {
+            var name = Json.from_string (current.result).get_object ().get_string_member ("theme");
+            var themes = Json.from_string (gallery.result).get_object ().get_array_member ("themes");
+            for (int i = 0; i < themes.get_length (); i++) {
+                var theme = themes.get_object_element (i);
+                if (theme.get_string_member ("name") == name) {
+                    colors = theme.get_array_member ("colors");
+                }
+            }
+        } catch (Error e) {
+            return;
+        }
+        foreach (var row in new Gtk.Box[] { theme_fill, theme_line }) {
+            for (var c = row.get_first_child (); c != null; c = row.get_first_child ()) {
+                row.remove (c);
+            }
+            var fill = row == theme_fill;
+            for (int i = 0; colors != null && i < colors.get_length () && i < 6; i++) {
+                var accent = "accent%d".printf (i + 1);
+                var tip = fill ? _("Fill with theme colour %d").printf (i + 1) : _("Outline with theme colour %d").printf (i + 1);
+                row.append (swatch_button (colors.get_string_element (i), tip, fill ? "shape.fill" : "shape.line", accent));
+            }
+        }
+    }
+
+    private Gtk.Button swatch_button (string color, string tip, string command, string value) {
+        var area = new Gtk.DrawingArea () { content_width = 18, content_height = 18 };
+        var shade = color;
+        area.set_draw_func ((a, cr, w, h) => {
+            var rgba = Gdk.RGBA ();
+            rgba.parse (shade);
+            cr.set_source_rgba (rgba.red, rgba.green, rgba.blue, 1);
+            cr.rectangle (0, 0, w, h);
+            cr.fill ();
+            cr.set_source_rgba (0, 0, 0, 0.3);
+            cr.rectangle (0.5, 0.5, w - 1, h - 1);
+            cr.stroke ();
+        });
+        var button = new Gtk.Button () { child = area, tooltip_text = tip };
+        button.update_property (Gtk.AccessibleProperty.LABEL, tip, -1);
+        var chosen = value;
+        button.clicked.connect (() => run.begin (command, "{\"color\":\"%s\"}".printf (chosen)));
+        return button;
+    }
+
+    // Any other colour, from the system's chooser.
+    private async void pick_other (bool fill) {
+        try {
+            var dialog = new Gtk.ColorDialog () { title = fill ? _("Fill Colour") : _("Outline Colour"), with_alpha = false };
+            var color = yield dialog.choose_rgba (get_root () as Gtk.Window, null, null);
+            if (color != null) {
+                yield run (fill ? "shape.fill" : "shape.line", "{\"color\":\"#%s\"}".printf (OculusCraft.FormatControls.hex (color)));
+            }
+        } catch (Error e) {
+            debug ("Colour dialog: %s", e.message);
+        }
     }
 
     private Gtk.Widget heading (string text) {
@@ -145,6 +218,12 @@ public class Lectern.ShapePopover : Gtk.Popover {
         var none = new Gtk.Button.with_label (_("None"));
         none.clicked.connect (() => run.begin (fill ? "shape.fill" : "shape.line", "{\"none\":true}"));
         row.append (none);
+        var more = new Gtk.Button.with_label (_("More…"));
+        more.clicked.connect (() => {
+            popdown ();
+            pick_other.begin (fill);
+        });
+        row.append (more);
         return row;
     }
 
@@ -170,7 +249,16 @@ public class Lectern.ShapePopover : Gtk.Popover {
     // Shows the selected shape's box in the fields.
     private async void read_geometry () {
         var result = yield session.execute ("shape.inspect", "{}");
-        if (!result.ok || result.result == null) {
+        // With nothing selected there is no position or size to show or change.
+        var selected = result.ok && result.result != null;
+        foreach (var spin in new Gtk.SpinButton[] { pos_x, pos_y, size_w, size_h }) {
+            spin.sensitive = selected;
+            if (!selected) {
+                spin.text = "";
+            }
+        }
+        apply.sensitive = selected;
+        if (!selected) {
             return;
         }
         try {
