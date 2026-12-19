@@ -39,14 +39,31 @@ public class Lectern.SlideShow : Gtk.Window {
         public double progress = 1.0;
         /** The clips of the slide on screen. */
         public GenericArray<MediaPlayer> players = new GenericArray<MediaPlayer> ();
-        /** 0 slide, 1 black screen, 2 white screen. */
+        /** 0 slide, 1 black screen, 2 white screen, 3 the black screen after the last slide. */
         public int cover = 0;
+        /** A message shown over the foot of the slide, or "". */
+        public string notice = "";
         public double slide_width = 960;
         public double slide_height = 540;
 
         /** The effect and its option (a direction `l`, `r`, `u` or `d`, or `in` / `out`) for the change in progress. */
         public string kind = "fade";
         public string option = "";
+
+        // White text on a dark band, centred across the screen at height `y`.
+        private void draw_message (Gtk.Snapshot snapshot, string text, float y) {
+            var layout = create_pango_layout (text);
+            layout.set_width ((get_width () - 48) * Pango.SCALE);
+            layout.set_alignment (Pango.Alignment.CENTER);
+            layout.set_wrap (Pango.WrapMode.WORD_CHAR);
+            int width, height;
+            layout.get_pixel_size (out width, out height);
+            snapshot.append_color (Gdk.RGBA () { alpha = 0.8f }, Graphene.Rect ().init (0, y - 8, get_width (), height + 16));
+            snapshot.save ();
+            snapshot.translate (Graphene.Point () { x = 24, y = y });
+            snapshot.append_layout (layout, Gdk.RGBA () { red = 1, green = 1, blue = 1, alpha = 1 });
+            snapshot.restore ();
+        }
 
         // The direction the new slide moves, as a unit step in x and y.
         private void direction (out float dx, out float dy) {
@@ -66,6 +83,9 @@ public class Lectern.SlideShow : Gtk.Window {
             var h = (float) get_height ();
             var all = Graphene.Rect ().init (0, 0, w, h);
             snapshot.append_color (cover == 2 ? Gdk.RGBA () { red = 1, green = 1, blue = 1, alpha = 1 } : Gdk.RGBA () { alpha = 1 }, all);
+            if (cover == 3) {
+                draw_message (snapshot, _("End of slide show, click to exit."), 24);
+            }
             if (cover != 0) {
                 return;
             }
@@ -79,6 +99,9 @@ public class Lectern.SlideShow : Gtk.Window {
                 }
                 draw_media (snapshot, area);
                 draw_ink (snapshot, area);
+                if (notice != "") {
+                    draw_message (snapshot, notice, h - 56);
+                }
                 return;
             }
             var p = (float) progress;
@@ -476,6 +499,10 @@ public class Lectern.SlideShow : Gtk.Window {
             Source.remove (auto_id);
             auto_id = 0;
         }
+        if (notice_id != 0) {
+            Source.remove (notice_id);
+            notice_id = 0;
+        }
         if (animation_id != 0) {
             canvas.remove_tick_callback (animation_id);
             animation_id = 0;
@@ -559,6 +586,15 @@ public class Lectern.SlideShow : Gtk.Window {
 
     // Asks DeckCraft's show state what the key or click does, and does it.
     private async void navigate (string which, int argument = 0) {
+        // On the screen after the last slide, a step forward leaves the show and a step back returns to it.
+        if (at_end) {
+            if (which == "next") {
+                close ();
+                return;
+            }
+            canvas.cover = 0;
+            canvas.queue_draw ();
+        }
         if (busy) {
             return;
         }
@@ -566,6 +602,28 @@ public class Lectern.SlideShow : Gtk.Window {
         if (step != null) {
             yield apply (step);
         }
+    }
+
+    /** True on the black screen that follows the last slide. */
+    public bool at_end { get { return canvas.cover == 3; } }
+
+    /** The message over the slide (test access). */
+    public string notice { get { return canvas.notice; } }
+
+    private uint notice_id = 0;
+
+    private void show_notice (string text) {
+        canvas.notice = text;
+        canvas.queue_draw ();
+        if (notice_id != 0) {
+            Source.remove (notice_id);
+        }
+        notice_id = Timeout.add (5000, () => {
+            notice_id = 0;
+            canvas.notice = "";
+            canvas.queue_draw ();
+            return Source.REMOVE;
+        });
     }
 
     /** The clips of the slide on screen (test access). */
@@ -581,6 +639,10 @@ public class Lectern.SlideShow : Gtk.Window {
 
     /** A click at slide point `(px, py)`: a link or animation trigger acts, anything else advances. */
     public async void click_slide (double px, double py) {
+        if (at_end) {
+            close ();
+            return;
+        }
         if (busy) {
             return;
         }
@@ -606,12 +668,16 @@ public class Lectern.SlideShow : Gtk.Window {
         }
     }
 
-    private void open_link (string url) {
-        try {
-            AppInfo.launch_default_for_uri (url, null);
-        } catch (Error e) {
-            warning ("Could not open %s: %s", url, e.message);
-        }
+    // Opens a linked page or video through the portal, and says so on screen when that can't be done.
+    public void open_link (string url) {
+        new Gtk.UriLauncher (url).launch.begin (this, null, (object, result) => {
+            try {
+                ((Gtk.UriLauncher) object).launch.end (result);
+            } catch (Error e) {
+                warning ("Could not open %s: %s", url, e.message);
+                show_notice (_("Could not open the link: %s").printf (url));
+            }
+        });
     }
 
     // Frames of the slide while a click-triggered animation runs.
@@ -725,6 +791,11 @@ public class Lectern.SlideShow : Gtk.Window {
                 yield draw_state ();
                 break;
             case "end":
+                // As in PowerPoint, the show ends on a black screen that says so.
+                stop_media ();
+                canvas.cover = 3;
+                canvas.queue_draw ();
+                break;
             case "exit":
                 close ();
                 break;
