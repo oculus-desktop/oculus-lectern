@@ -15,12 +15,12 @@ crate-type = ["cdylib", "rlib"]
 # (oculus-desktop/deckcraft); until that repository is published this names upstream.
 [dependencies]
 oculus-craft-ffi = { path = "../subprojects/oculus-craft/rust" }
-deckcraft-engine = { git = "https://github.com/oculus-desktop/deckcraft", rev = "92709d7aed11a34b26c1c36630a7a1b1f5ded8ec" }
-deckcraft-render = { git = "https://github.com/oculus-desktop/deckcraft", rev = "92709d7aed11a34b26c1c36630a7a1b1f5ded8ec" }
-deckcraft-anim = { git = "https://github.com/oculus-desktop/deckcraft", rev = "92709d7aed11a34b26c1c36630a7a1b1f5ded8ec" }
-deckcraft-geom = { git = "https://github.com/oculus-desktop/deckcraft", rev = "92709d7aed11a34b26c1c36630a7a1b1f5ded8ec" }
-deckcraft-text = { git = "https://github.com/oculus-desktop/deckcraft", rev = "92709d7aed11a34b26c1c36630a7a1b1f5ded8ec" }
-deckcraft-model = { git = "https://github.com/oculus-desktop/deckcraft", rev = "92709d7aed11a34b26c1c36630a7a1b1f5ded8ec" }
+deckcraft-engine = { git = "https://github.com/oculus-desktop/deckcraft", rev = "9bceb7a04b41af1dc8b4bf7f3a018f8746c319b5" }
+deckcraft-render = { git = "https://github.com/oculus-desktop/deckcraft", rev = "9bceb7a04b41af1dc8b4bf7f3a018f8746c319b5" }
+deckcraft-anim = { git = "https://github.com/oculus-desktop/deckcraft", rev = "9bceb7a04b41af1dc8b4bf7f3a018f8746c319b5" }
+deckcraft-geom = { git = "https://github.com/oculus-desktop/deckcraft", rev = "9bceb7a04b41af1dc8b4bf7f3a018f8746c319b5" }
+deckcraft-text = { git = "https://github.com/oculus-desktop/deckcraft", rev = "9bceb7a04b41af1dc8b4bf7f3a018f8746c319b5" }
+deckcraft-model = { git = "https://github.com/oculus-desktop/deckcraft", rev = "9bceb7a04b41af1dc8b4bf7f3a018f8746c319b5" }
 serde_json = "1"
 
 [profile.release]

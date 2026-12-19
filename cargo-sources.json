@@ -8,8 +8,8 @@
     {
         "type": "git",
         "url": "https://github.com/oculus-desktop/deckcraft",
-        "commit": "92709d7aed11a34b26c1c36630a7a1b1f5ded8ec",
-        "dest": "flatpak-cargo/git/deckcraft-92709d7"
+        "commit": "9bceb7a04b41af1dc8b4bf7f3a018f8746c319b5",
+        "dest": "flatpak-cargo/git/deckcraft-9bceb7a"
     },
     {
         "type": "archive",
@@ -1049,7 +1049,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-92709d7/crates/anim\" \"cargo/vendor/deckcraft-anim\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-9bceb7a/crates/anim\" \"cargo/vendor/deckcraft-anim\""
         ]
     },
     {
@@ -1067,7 +1067,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-92709d7/crates/color\" \"cargo/vendor/deckcraft-color\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-9bceb7a/crates/color\" \"cargo/vendor/deckcraft-color\""
         ]
     },
     {
@@ -1085,7 +1085,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-92709d7/crates/engine\" \"cargo/vendor/deckcraft-engine\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-9bceb7a/crates/engine\" \"cargo/vendor/deckcraft-engine\""
         ]
     },
     {
@@ -1103,7 +1103,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-92709d7/crates/fonts\" \"cargo/vendor/deckcraft-fonts\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-9bceb7a/crates/fonts\" \"cargo/vendor/deckcraft-fonts\""
         ]
     },
     {
@@ -1121,7 +1121,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-92709d7/crates/format\" \"cargo/vendor/deckcraft-format\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-9bceb7a/crates/format\" \"cargo/vendor/deckcraft-format\""
         ]
     },
     {
@@ -1139,7 +1139,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-92709d7/crates/geom\" \"cargo/vendor/deckcraft-geom\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-9bceb7a/crates/geom\" \"cargo/vendor/deckcraft-geom\""
         ]
     },
     {
@@ -1157,7 +1157,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-92709d7/crates/media\" \"cargo/vendor/deckcraft-media\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-9bceb7a/crates/media\" \"cargo/vendor/deckcraft-media\""
         ]
     },
     {
@@ -1175,7 +1175,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-92709d7/crates/model\" \"cargo/vendor/deckcraft-model\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-9bceb7a/crates/model\" \"cargo/vendor/deckcraft-model\""
         ]
     },
     {
@@ -1193,7 +1193,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-92709d7/crates/pdf\" \"cargo/vendor/deckcraft-pdf\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-9bceb7a/crates/pdf\" \"cargo/vendor/deckcraft-pdf\""
         ]
     },
     {
@@ -1211,7 +1211,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-92709d7/crates/ppt\" \"cargo/vendor/deckcraft-ppt\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-9bceb7a/crates/ppt\" \"cargo/vendor/deckcraft-ppt\""
         ]
     },
     {
@@ -1229,7 +1229,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-92709d7/crates/pptx\" \"cargo/vendor/deckcraft-pptx\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-9bceb7a/crates/pptx\" \"cargo/vendor/deckcraft-pptx\""
         ]
     },
     {
@@ -1247,7 +1247,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-92709d7/crates/render\" \"cargo/vendor/deckcraft-render\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-9bceb7a/crates/render\" \"cargo/vendor/deckcraft-render\""
         ]
     },
     {
@@ -1265,7 +1265,7 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-92709d7/crates/text\" \"cargo/vendor/deckcraft-text\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/deckcraft-9bceb7a/crates/text\" \"cargo/vendor/deckcraft-text\""
         ]
     },
     {
@@ -4602,7 +4602,7 @@
     },
     {
         "type": "inline",
-        "contents": "[source.vendored-sources]\ndirectory = \"cargo/vendor\"\n\n[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n[source.\"https://github.com/oculus-desktop/craft-libs\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nreplace-with = \"vendored-sources\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\n\n[source.\"https://github.com/oculus-desktop/deckcraft\"]\ngit = \"https://github.com/oculus-desktop/deckcraft\"\nreplace-with = \"vendored-sources\"\nrev = \"92709d7aed11a34b26c1c36630a7a1b1f5ded8ec\"\n",
+        "contents": "[source.vendored-sources]\ndirectory = \"cargo/vendor\"\n\n[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n[source.\"https://github.com/oculus-desktop/craft-libs\"]\ngit = \"https://github.com/oculus-desktop/craft-libs\"\nreplace-with = \"vendored-sources\"\nrev = \"b3d2249280a086c1069b71aa0ac29c94d80d6ec9\"\n\n[source.\"https://github.com/oculus-desktop/deckcraft\"]\ngit = \"https://github.com/oculus-desktop/deckcraft\"\nreplace-with = \"vendored-sources\"\nrev = \"9bceb7a04b41af1dc8b4bf7f3a018f8746c319b5\"\n",
         "dest": "cargo",
         "dest-filename": "config"
     }
