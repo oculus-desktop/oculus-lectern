@@ -48,9 +48,15 @@
     </screenshot>
   </screenshots>
   <releases>
-    <release version="0.1.0" date="2026-12-17">
+    <release version="0.1.0" date="2026-12-19">
       <description>
-        <p>First development version: opens, edits, saves and presents presentations.</p>
+        <p>First release of Lectern, a presentation app that opens and saves PowerPoint files:</p>
+        <ul>
+          <li>Slides with text, shapes, pictures, tables, charts and diagrams, and themes and layouts</li>
+          <li>Slide shows with transitions, animations, media and a presenter view</li>
+          <li>Speaker notes, comments, find and replace, spelling and a thesaurus</li>
+          <li>Export to PDF and printing</li>
+        </ul>
       </description>
     </release>
   </releases>
