@@ -44,6 +44,11 @@ namespace Lectern.Style {
                 background-color: alpha(var(--accent-color, @accent_color), 0.5);
             }
 
+            /* The chosen decorative text style. */
+            button.lectern-style:checked {
+                box-shadow: 0 0 0 2px var(--accent-color, @accent_color);
+            }
+
             .lectern-slide {
                 box-shadow: 0 0 0 1px alpha(black, 0.10),
                             0 1px 3px alpha(black, 0.16),

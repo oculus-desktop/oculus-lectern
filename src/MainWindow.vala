@@ -1637,33 +1637,46 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
     private const int DECORATIVE_STYLES = 12;
 
     private void show_decorative_dialog () {
-        var text = new Gtk.Entry () { text = _("Your text here"), activates_default = true };
-        var gallery = new Gtk.FlowBox () {
-            selection_mode = Gtk.SelectionMode.SINGLE, max_children_per_line = 3, min_children_per_line = 3, homogeneous = true
-        };
-        gallery.update_property (Gtk.AccessibleProperty.LABEL, _("Style"), -1);
+        var text = new Gtk.Entry () { text = _("Your text here"), activates_default = true, hexpand = true };
+        var gallery = new Gtk.Grid () { row_spacing = 6, column_spacing = 6, halign = Gtk.Align.CENTER };
+        Gtk.ToggleButton[] styles = {};
+        Gtk.Picture[] pictures = {};
         for (int i = 0; i < DECORATIVE_STYLES; i++) {
-            var picture = new Gtk.Picture () { width_request = 150, height_request = 56, content_fit = Gtk.ContentFit.CONTAIN };
-            picture.update_property (Gtk.AccessibleProperty.LABEL, _("Style %d").printf (i + 1), -1);
-            gallery.append (picture);
+            var picture = new Gtk.Picture () { width_request = 150, height_request = 60, content_fit = Gtk.ContentFit.CONTAIN };
+            var button = new Gtk.ToggleButton () { child = picture, tooltip_text = _("Style %d").printf (i + 1) };
+            button.update_property (Gtk.AccessibleProperty.LABEL, _("Style %d").printf (i + 1), -1);
+            button.add_css_class ("lectern-style");
+            if (i > 0) {
+                button.group = styles[0];
+            }
+            gallery.attach (button, i % 3, i / 3);
+            styles += button;
+            pictures += picture;
         }
-        gallery.select_child (gallery.get_child_at_index (0));
-        preview_styles.begin (gallery);
+        styles[0].active = true;
+        preview_styles.begin (pictures);
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
         var form = new OculusCraft.Form ();
         form.row (_("Text"), text);
-        form.row (_("Style"), gallery);
-        var panel = new OculusCraft.Panel (_("Decorative Text"), form, 560, _("Insert"));
+        box.append (form);
+        box.append (gallery);
+        var panel = new OculusCraft.Panel (_("Decorative Text"), box, 520, _("Insert"));
         panel.applied.connect (() => {
-            var chosen = gallery.get_selected_children ();
+            var chosen = 0;
+            for (int i = 0; i < styles.length; i++) {
+                if (styles[i].active) {
+                    chosen = i;
+                }
+            }
             if (text.text.strip () != "") {
-                insert_decorative_text.begin (text.text, chosen != null ? chosen.data.get_index () : 0);
+                insert_decorative_text.begin (text.text, chosen);
             }
         });
         panel.show_over (this);
     }
 
     // Each style drawn by the engine on a scratch slide.
-    private async void preview_styles (Gtk.FlowBox gallery) {
+    private async void preview_styles (owned Gtk.Picture[] pictures) {
         var preview = new Engine.Session ();
         var made = yield preview.new_deck (null);
         if (!made.ok) {
@@ -1671,14 +1684,14 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         }
         // Without the title layout's placeholders only the sample is on the slide.
         yield preview.execute ("slide.layout", params_json ("layout", "Blank"));
-        for (int i = 0; i < DECORATIVE_STYLES; i++) {
+        for (int i = 0; i < pictures.length; i++) {
             var added = yield preview.execute ("insert.wordArt", "{\"text\":\"Abc\",\"style\":%d}".printf (i));
             if (!added.ok) {
                 continue;
             }
-            var tile = yield preview.render (0, 0.5, false, null, 140, 95, 200, 80);
+            var tile = yield preview.render (0, 0.5, false, null, -180, -95, 120, 60);
             if (tile != null) {
-                ((Gtk.Picture) gallery.get_child_at_index (i).child).paintable = tile.texture;
+                pictures[i].paintable = tile.texture;
             }
             yield preview.execute ("edit.undo");
         }

@@ -54,6 +54,8 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
     }
 
     private Gtk.PopoverMenu context_menu;
+    // Rows and columns, in the context menu of a table.
+    private Menu table_menu = new Menu ();
     // What the last copy put on the system clipboard; pasting it back uses the engine's richer copy (shapes, not text).
     private string? copied_text = null;
 
@@ -120,6 +122,7 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
         order.append (_("Insert Picture…"), "win.insert::picture");
         order.append (_("Insert Link…"), "win.link");
         menu.append_section (null, order);
+        menu.append_section (null, table_menu);
         context_menu = new Gtk.PopoverMenu.from_model (menu) { has_arrow = false, halign = Gtk.Align.START };
         context_menu.set_parent (this);
 
@@ -537,6 +540,15 @@ public class Lectern.SlideView : Gtk.Widget, OculusCraft.Zoomable {
     }
 
     private void open_context_menu (double x, double y) {
+        table_menu.remove_all ();
+        if (table_at (x, y)) {
+            table_menu.append (_("Insert Row Above"), "win.table::insertRowAbove");
+            table_menu.append (_("Insert Row Below"), "win.table::insertRowBelow");
+            table_menu.append (_("Insert Column Left"), "win.table::insertColumnLeft");
+            table_menu.append (_("Insert Column Right"), "win.table::insertColumnRight");
+            table_menu.append (_("Delete Row"), "win.table::deleteRow");
+            table_menu.append (_("Delete Column"), "win.table::deleteColumn");
+        }
         context_menu.pointing_to = { (int) x, (int) y, 1, 1 };
         context_menu.popup ();
         context_menu.present ();

@@ -375,6 +375,16 @@ private async void drive (Lectern.Application app) {
     yield settle (500);
     assert (window.show == null && window.presenter == null);
 
+    // Alt+F5: the show with the presenter view, on one screen too.
+    window.activate_action ("present-presenter", null);
+    for (int k = 0; k < 80 && window.presenter == null; k++) {
+        yield settle (100);
+    }
+    assert (window.show != null && window.presenter != null);
+    window.show.close ();
+    yield settle (700);
+    assert (window.show == null && window.presenter == null);
+
     // Transition effects: each draws mid-way frames without trouble, and the show lands on the next slide.
     {
         string[] kinds = { "split", "blinds", "checker", "dissolve", "flash", "shape", "clock", "randomBar", "doors", "comb" };

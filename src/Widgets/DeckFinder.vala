@@ -156,7 +156,13 @@ public class Lectern.DeckFinder : Object, OculusCraft.FindProvider {
         if (!result.ok) {
             return _("No matches");
         }
-        changed (result.state);
+        if (all) {
+            // The word selected for the last match is no longer where it was.
+            var left = yield session.execute ("text.exit");
+            changed (left.ok ? left.state : result.state);
+        } else {
+            changed (result.state);
+        }
         if (all) {
             current = null;
             var count = 0;
