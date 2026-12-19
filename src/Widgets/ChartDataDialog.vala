@@ -166,7 +166,8 @@ public class Lectern.ChartDataDialog : Granite.Dialog {
     }
 
     private static string format (double v) {
-        return v.to_str (new char[40]);
+        // 15 significant digits: 4.2 stays 4.2, with a dot whatever the language.
+        return v.format (new char[40], "%.15g");
     }
 
     // Copies the entries into `text`, resized to rows and columns.
