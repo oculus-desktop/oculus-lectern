@@ -185,7 +185,11 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         view_menu.append (_("Check Spelling…"), "win.spelling");
         view_menu.append (_("Thesaurus…"), "win.thesaurus");
         view_menu.append (_("Speaker Notes"), "win.show-notes");
-        view_menu.append (_("Ask"), "win.ask");
+        {
+            var ask_item = new MenuItem (_("Ask"), "win.ask");
+            ask_item.set_attribute ("hidden-when", "s", "action-disabled");
+            view_menu.append_item (ask_item);
+        }
         menu.append_section (null, view_menu);
         var app_menu = new Menu ();
         app_menu.append (_("Preferences"), "win.preferences");
@@ -682,6 +686,14 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             ask_revealer.reveal_child = value.get_boolean ();
             ask_separator.visible = value.get_boolean ();
             ask.set_state (value);
+        });
+        // With AI off the action is disabled (so its shortcut does nothing) and the menu item is hidden, not greyed.
+        var ai_gate = Marble.AiGate.get_default ();
+        ai_gate.bind_property ("available", ask, "enabled", BindingFlags.SYNC_CREATE);
+        ai_gate.notify["available"].connect (() => {
+            if (!ai_gate.available) {
+                ask.change_state (new Variant.boolean (false));
+            }
         });
         add_action (ask);
 

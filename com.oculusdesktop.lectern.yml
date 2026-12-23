@@ -14,6 +14,8 @@ finish-args:
   - --device=dri
   # Ask: AI help with speaker notes, from the desktop's model service over a private socket. Not the network.
   - --filesystem=xdg-run/oculus-models
+  # Starts the model service when AI is turned on, and finds out whether it is (Marble's AiGate)
+  - --talk-name=com.oculusdesktop.Models1
   # No other filesystem, network or session-bus access: files come from the
   # file chooser and document portals, links and printing go through portals too.
 
@@ -24,16 +26,6 @@ build-options:
     CARGO_NET_OFFLINE: 'true'
 
 modules:
-  # Marble: the Ask panel and the model service client. Pinned to a commit; bump it with the API the app uses.
-  - name: oculus-marble
-    buildsystem: meson
-    config-opts:
-      - -Dgranite=9
-    sources:
-      - type: git
-        url: https://github.com/oculus-desktop/oculus-marble.git
-        commit: b8dbd251a8bae450ecdbf3d21f78c1b9616ea7b7
-
   - name: lectern
     buildsystem: meson
     sources:
