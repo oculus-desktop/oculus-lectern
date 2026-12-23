@@ -268,6 +268,9 @@ private async void ask (Lectern.Application app) {
     assert (told.contains ("Slide 1 of"));
     assert (told.contains ("Current speaker notes:"));
 
+    // Closed, the pane takes no room from the slide
+    screenshot (window, "ask-closed");
+
     window.activate_action ("ask", null);
     yield settle (600);
     screenshot (window, "ask-pane");

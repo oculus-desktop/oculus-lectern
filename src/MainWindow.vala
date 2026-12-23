@@ -510,7 +510,10 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         ask_revealer = new Gtk.Revealer () {
             child = ask_panel,
             reveal_child = false,
-            transition_type = Gtk.RevealerTransitionType.SLIDE_LEFT
+            transition_type = Gtk.RevealerTransitionType.SLIDE_LEFT,
+            // The panel expands (its entry does), and a closed revealer that expands would share the window with the
+            // content: an empty strip at the right edge
+            hexpand = false
         };
         ask_panel.width_request = 320;
         with_ask.append (ask_revealer);
