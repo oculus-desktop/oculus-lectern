@@ -31,6 +31,7 @@ public class Lectern.Application : OculusCraft.Application {
         OculusCraft.ZoomControl.add_accels (this);
         set_accels_for_action ("app.quit", { "<Control>q" });
         set_accels_for_action ("win.open", { "<Control>o" });
+        set_accels_for_action ("win.ask", { "<Control><Alt>a" });
         set_accels_for_action ("win.save", { "<Control>s" });
         set_accels_for_action ("win.save-as", { "<Control><Shift>s" });
         set_accels_for_action ("win.print", { "<Control>p" });

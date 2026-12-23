@@ -251,9 +251,50 @@ private async void check_chart_and_history (Lectern.Application app) {
     window.force_close ();
 }
 
+// Ask: what the model is told about the slide, and putting its notes in the slide it was asked about.
+private async void ask (Lectern.Application app) {
+    var window = new Lectern.MainWindow (app);
+    window.present ();
+    window.open_file (File.new_for_path (Environment.get_variable ("LECTERN_FIXTURE")));
+    for (int i = 0; i < 50 && !window.has_document; i++) {
+        yield settle (100);
+    }
+    assert (window.has_document);
+    yield settle (600);
+
+    string told = null;
+    window.read_ask_context ((text) => told = text);
+    assert (told != null);
+    assert (told.contains ("Slide 1 of"));
+    assert (told.contains ("Current speaker notes:"));
+
+    window.activate_action ("ask", null);
+    yield settle (600);
+    screenshot (window, "ask-pane");
+
+    // The notes go in as asked, for the slide that was asked about
+    window.put_in_notes ("This slide opens the talk. Say why it matters.");
+    assert (window.notes_text == "This slide opens the talk. Say why it matters.");
+
+    // Another slide on show: refused, the notes stay as they are
+    if (window.slide_count > 1) {
+        window.activate_action ("next-slide", null);
+        yield settle (500);
+        var before = window.notes_text;
+        window.put_in_notes ("Wrong slide.");
+        assert (window.notes_text == before);
+    }
+    window.force_close ();
+}
+
 private async void drive (Lectern.Application app) {
     app.hold ();
     dress ();
+    yield ask (app);
+    if (Environment.get_variable ("LECTERN_ASK_ONLY") != null) {
+        app.release ();
+        return;
+    }
     if (Environment.get_variable ("LECTERN_STORE_SHOTS") != null) {
         yield store_shots (app);
         app.release ();

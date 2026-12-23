@@ -36,3 +36,17 @@ meson test -C build                        # async facade against the real engin
 - `data/`: desktop file, AppStream metainfo, GSettings schema, icons
 
 See THIRD-PARTY.md for upstream notices.
+
+## Ask (AI help with speaker notes)
+
+Ctrl+Alt+A, or Ask in the View menu, opens the Ask pane on the right (`Marble.AskPanel`). With a slide on show, press
+Write speaker notes or Shorten the notes, or ask your own question. The answer appears in the pane and goes into the
+slide's speaker notes only when you press **Put in Notes**; the notes are then saved like anything you type there.
+Summarize this slide and Suggest a title are for reading and change nothing.
+
+What the model is told, when you press Ask and not before: the slide's text and its current speaker notes, nothing else
+from the deck. The model runs on this computer through `oculus-models`. Putting in is refused if another slide is on
+show by then.
+
+Not done: drafting a whole deck from a prompt, tightening the text on a slide, alt text for pictures, and pictures from
+Atelier.
