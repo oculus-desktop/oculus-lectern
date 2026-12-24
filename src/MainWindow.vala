@@ -2261,11 +2261,26 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
 
     // --- Ask -------------------------------------------------------------------------------
 
-    private Marble.AskPanel ask_panel;
+    internal Marble.AskPanel ask_panel;
     private Gtk.Revealer ask_revealer;
     private Gtk.Separator ask_separator;
     // The slide the answer was made for: putting it in the notes is refused if another slide is on show by then
-    private int asked_slide = -1;
+    internal int asked_slide = -1;
+    // What the panel read when the question was asked: the read tools give the model the same text
+    internal string ask_text = "";
+
+    internal string slide_title_of (int index) {
+        return index >= 0 && index < slide_texts.length ? slide_texts[index].title : "";
+    }
+
+    internal string slide_text_of (int index) {
+        return index >= 0 && index < slide_texts.length ? slide_texts[index].title + "\n" + slide_texts[index].body : "";
+    }
+
+
+    internal void reveal_notes () {
+        notes_revealer.reveal_child = true;
+    }
 
     private const string ASK_NOTES_PROMPT = "You write speaker notes for one slide of a presentation. Reply with only the notes: "
         + "plain sentences the presenter can say aloud, three to six of them, no heading, no bullet markers, no code fence. "
@@ -2278,7 +2293,6 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         ask_panel = new Marble.AskPanel () {
             system_prompt = ASK_NOTES_PROMPT,
             hint = _("Ask about this slide…"),
-            accept_label = _("Put in Notes"),
             needs_context = true,
             no_context_message = _("Open a presentation first.")
         };
@@ -2287,13 +2301,20 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         ask_panel.add_quick_ask (_("Summarize this slide"), "Summarize what this slide says in two sentences.", false, ASK_EXPLAIN_PROMPT);
         ask_panel.add_quick_ask (_("Suggest a title"), "Suggest three possible titles for this slide, one per line.", false, ASK_EXPLAIN_PROMPT);
         ask_panel.context_func = (done) => read_ask_context (done);
-        ask_panel.accepted.connect (put_in_notes);
+        // What a model may do goes through Marble's tools: it reads through the read tools, and the notes are a draft the person
+        // accepts on its card
+        try {
+            ask_panel.use_tools (AskDeck.registry_for (this), "com.oculusdesktop.lectern", "slide.set_notes", "notes");
+        } catch (Error e) {
+            warning ("Ask tools: %s", e.message);
+        }
     }
 
     // What the model is told: this slide's text and its notes. Read when Ask is clicked, never earlier.
     internal void read_ask_context (Marble.AskPanel.ContextDone done) {
         var index = current_slide;
         if (!has_deck || index < 0 || index >= slide_texts.length) {
+            ask_text = "";
             done ("");
             return;
         }
@@ -2305,22 +2326,8 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         // The notes as they are on screen, which may be newer than the engine's copy
         var notes = notes_view.buffer.text.strip ();
         text.append_printf ("Current speaker notes:\n%s\n", notes == "" ? "(none)" : notes);
-        done (text.len > 8000 ? text.str.substring (0, 8000) : text.str);
-    }
-
-    internal void put_in_notes (string text) {
-        if (current_slide != asked_slide || asked_slide < 0) {
-            toast (_("Another slide is on show, so nothing was changed."));
-            return;
-        }
-        var notes = text.strip ();
-        if (notes == "" || notes.length > 20000) {
-            toast (_("That answer is not something to put in the notes."));
-            return;
-        }
-        // Typing into the notes saves them a moment later, as one step the engine can undo
-        notes_view.buffer.text = notes;
-        notes_revealer.reveal_child = true;
+        ask_text = text.len > 8000 ? text.str.substring (0, 8000) : text.str;
+        done (ask_text);
     }
 }
 

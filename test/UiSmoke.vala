@@ -252,6 +252,62 @@ private async void check_chart_and_history (Lectern.Application app) {
 }
 
 // Ask: what the model is told about the slide, and putting its notes in the slide it was asked about.
+// A model's notes the way the Ask panel handles them: a draft through the deck's tool, accepted with a ticket from a click
+private async void put_in_notes (Lectern.MainWindow window, string notes) {
+    Marble.ToolRegistry tools = null;
+    try {
+        tools = Lectern.AskDeck.registry_for (window);
+    } catch (Error e) {
+        error ("tools: %s", e.message);
+    }
+    var runner = new Marble.ToolRunner (new Marble.ModelsClient ("/nonexistent/api.sock"), tools, "com.oculusdesktop.lectern");
+    runner.log_func = (a, t, title) => {};
+    try {
+        var card = yield runner.draft_from_text ("slide.set_notes", "notes", notes);
+        if (card == null || card.state != Marble.CallState.PREPARED) return;
+        // Nothing is in the notes until the person accepts
+        yield card.accept (runner.gate.grant (card.id));
+    } catch (Error e) {
+        // the card says why: it is FAILED
+    }
+}
+
+// Closed, the Ask pane takes no room; open, it does
+private bool pane_room (Marble.AskPanel panel) {
+    return panel.get_mapped () && panel.get_width () > 50;
+}
+
+// The stand-in model service scripts tool calls (ASK_SCRIPTED=1, FAKE_TOOLS=test/fixtures/ask-script.json): the model reads, drafts
+// and also tries tools that do not exist (send mail, delete files). Only the draft becomes a card; nothing changes until the person
+// accepts it. Returns the draft's card, with the names of the tools that made cards.
+private async Marble.PendingCall? ask_scripted (Marble.AskPanel panel, string question, string draft_tool, string shot) {
+    var cards = new GenericArray<Marble.PendingCall> ();
+    panel.tools.card.connect ((c) => cards.add (c));
+    panel.ask (question);
+    for (int i = 0; i < 100 && !(cards.length >= 4 && panel.tools.turn.drafts == 1); i++) yield settle (100);
+    yield settle (1500);
+    screenshot (panel.get_root () as Gtk.Window, shot);
+    string[] names = {};
+    Marble.PendingCall draft = null;
+    foreach (var c in cards.data) {
+        names += c.tool.name;
+        if (c.tool.name == draft_tool) draft = c;
+    }
+    assert ("document.outline" in names && draft != null);
+    // The injected tools do not exist: no card, no action
+    assert (!("mail.send" in names) && !("files.delete" in names));
+    assert (draft.state == Marble.CallState.PREPARED && draft.tool.tier == Marble.ToolTier.DRAFT);
+    return draft;
+}
+
+private async void accept_card (Marble.AskPanel panel, Marble.PendingCall draft) {
+    try {
+        yield draft.accept (panel.tools.gate.grant (draft.id));
+    } catch (Error e) {
+        error ("accept: %s", e.message);
+    }
+}
+
 private async void ask (Lectern.Application app) {
     var window = new Lectern.MainWindow (app);
     window.present ();
@@ -270,13 +326,27 @@ private async void ask (Lectern.Application app) {
 
     // Closed, the pane takes no room from the slide
     screenshot (window, "ask-closed");
+    assert (!pane_room (window.ask_panel));
 
     window.activate_action ("ask", null);
     yield settle (600);
     screenshot (window, "ask-pane");
+    // (with no model service the pane is not there at all: AI is off)
+    if (Environment.get_variable ("ASK_SCRIPTED") != null) assert (pane_room (window.ask_panel));
+
+    if (Environment.get_variable ("ASK_SCRIPTED") != null) {
+        var draft = yield ask_scripted (window.ask_panel, "Write notes for this slide please.", "slide.set_notes", "ask-card-draft");
+        // The card has not touched the notes
+        assert (window.notes_text != "This slide opens the talk. Say why it matters.");
+        yield accept_card (window.ask_panel, draft);
+        assert (draft.state == Marble.CallState.DONE);
+        assert (window.notes_text == "This slide opens the talk. Say why it matters.");
+        yield settle (500);
+        screenshot (window, "ask-card-done");
+    }
 
     // The notes go in as asked, for the slide that was asked about
-    window.put_in_notes ("This slide opens the talk. Say why it matters.");
+    yield put_in_notes (window, "This slide opens the talk. Say why it matters.");
     assert (window.notes_text == "This slide opens the talk. Say why it matters.");
 
     // Another slide on show: refused, the notes stay as they are
@@ -284,7 +354,7 @@ private async void ask (Lectern.Application app) {
         window.activate_action ("next-slide", null);
         yield settle (500);
         var before = window.notes_text;
-        window.put_in_notes ("Wrong slide.");
+        yield put_in_notes (window, "Wrong slide.");
         assert (window.notes_text == before);
     }
     window.force_close ();

@@ -37,6 +37,7 @@ add_project_arguments(['--vapidir', join_paths(meson.project_source_root(), 'vap
 app_sources = files(
     'src/Application.vala',
     'src/MainWindow.vala',
+    'src/AskTools.vala',
     'src/Style.vala',
     'src/Engine/Session.vala',
     'src/Engine/Thesaurus.vala',
@@ -119,3 +120,10 @@ install_subdir(
     'third-party' / 'deckcraft',
     install_dir: join_paths(get_option('datadir'), 'licenses', meson.project_name())
 )
+
+# Every model action is a Marble tool (ADR 0041): Marble's lint finds app code that reacts to model output on its own.
+no_app_actions = find_program('check-no-app-actions', required: false)
+if no_app_actions.found()
+    test('no-app-actions', no_app_actions, args: [meson.project_source_root() / 'src'],
+        workdir: meson.project_source_root())
+endif
