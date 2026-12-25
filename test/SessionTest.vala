@@ -3,6 +3,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+// g_assert_cmpint compares 64-bit values; Vala's binding of it only takes int
+[CCode (cname = "g_assert_cmpint", cheader_filename = "glib.h")]
+extern void assert_cmpint64 (int64 n1, CompareOperator cmp, int64 n2);
+
 // The async engine facade against the real engine: needs no display (textures are plain data).
 private delegate void Done ();
 
@@ -23,7 +27,7 @@ private delegate void CaseStart (owned Done done);
 private async Lectern.Engine.Session open_fixture (out int slides) {
     var session = new Lectern.Engine.Session ();
     var opened = yield session.open (Environment.get_variable ("LECTERN_FIXTURE"));
-    assert (opened.ok);
+    assert_true (opened.ok);
     slides = (int) opened.state.get_int_member ("slides");
     return session;
 }
@@ -32,30 +36,35 @@ private async Lectern.Engine.Session open_fixture (out int slides) {
 private async void check_new_deck () {
     var session = new Lectern.Engine.Session ();
     var first = yield session.new_deck ();
-    assert (first.ok && first.state.get_string_member ("title").has_suffix ("1"));
+    assert_true (first.ok);
+    assert_true (first.state.get_string_member ("title").has_suffix ("1"));
     var size = yield session.slide_size ();
-    assert (size.width == 960 && size.height == 540);
+    assert_cmpfloat (size.width, CompareOperator.EQ, 960);
+    assert_cmpfloat (size.height, CompareOperator.EQ, 540);
 }
 
 private async void check_open_and_render () {
     var session = new Lectern.Engine.Session ();
     var opened = yield session.open (Environment.get_variable ("LECTERN_FIXTURE"));
-    assert (opened.ok);
-    assert (opened.state != null && opened.state.get_boolean_member ("open"));
+    assert_true (opened.ok);
+    assert_nonnull (opened.state);
+    assert_true (opened.state.get_boolean_member ("open"));
     var slides = (int) opened.state.get_int_member ("slides");
-    assert (slides > 0);
-    assert (!opened.state.get_boolean_member ("dirty"));
+    assert_cmpint (slides, CompareOperator.GT, 0);
+    assert_false (opened.state.get_boolean_member ("dirty"));
     var size = yield session.slide_size ();
 
     // Render a slide at half scale: the texture is the right size and carries the revision.
     var rendered = yield session.render (0, 0.5);
-    assert (rendered != null);
-    assert (rendered.texture.get_width () == (int) Math.ceil (size.width * 0.5) || rendered.texture.get_width () > 0);
-    assert (rendered.revision == opened.state.get_int_member ("revision"));
+    assert_nonnull (rendered);
+    assert_true (rendered.texture.get_width () == (int) Math.ceil (size.width * 0.5) || rendered.texture.get_width () > 0);
+    assert_cmpint64 ((int64) rendered.revision, CompareOperator.EQ, opened.state.get_int_member ("revision"));
 
     // A tile of a zoomed slide: just the requested pixels.
     var tile = yield session.render (0, 2.0, false, null, 100, 50, 256, 128);
-    assert (tile != null && tile.texture.get_width () == 256 && tile.texture.get_height () == 128);
+    assert_nonnull (tile);
+    assert_cmpint (tile.texture.get_width (), CompareOperator.EQ, 256);
+    assert_cmpint (tile.texture.get_height (), CompareOperator.EQ, 128);
 }
 
 private async void check_commands () {
@@ -64,31 +73,35 @@ private async void check_commands () {
 
     // A command changes the document and the state follows; undo restores it.
     var added = yield session.execute ("slide.new", "{\"layout\":\"titleOnly\",\"title\":\"Hello\"}");
-    assert (added.ok && added.state.get_boolean_member ("dirty"));
-    assert (added.state.get_int_member ("slides") == slides + 1);
-    assert (added.state.get_boolean_member ("canUndo"));
+    assert_true (added.ok);
+    assert_true (added.state.get_boolean_member ("dirty"));
+    assert_cmpint64 (added.state.get_int_member ("slides"), CompareOperator.EQ, slides + 1);
+    assert_true (added.state.get_boolean_member ("canUndo"));
     var undone = yield session.execute ("edit.undo");
-    assert (undone.ok && undone.state.get_int_member ("slides") == slides);
+    assert_true (undone.ok);
+    assert_cmpint64 (undone.state.get_int_member ("slides"), CompareOperator.EQ, slides);
 }
 
 private async void check_failures () {
     var session = yield open_fixture (null);
     // Failures are reported, and the session carries on.
     var bad = yield session.execute ("no.such.command");
-    assert (!bad.ok && bad.error != null);
+    assert_false (bad.ok);
+    assert_nonnull (bad.error);
     var missing = yield session.open ("/nonexistent/deck.pptx");
-    assert (!missing.ok);
+    assert_false (missing.ok);
     var after = yield session.render (0, 0.25);
-    assert (after != null);
+    assert_nonnull (after);
     var out_of_range = yield session.render (9999, 1.0);
-    assert (out_of_range == null);
+    assert_null (out_of_range);
 }
 
 // A new deck replaces the open one.
 private async void check_replace () {
     var session = yield open_fixture (null);
     var fresh = yield session.new_deck ();
-    assert (fresh.ok && fresh.state.get_int_member ("slides") >= 1);
+    assert_true (fresh.ok);
+    assert_cmpint64 (fresh.state.get_int_member ("slides"), CompareOperator.GE, 1);
 }
 
 // A locale that names no language gets the English thesaurus
@@ -102,8 +115,8 @@ void check_thesaurus_fallback () {
         Environment.set_variable ("LECTERN_MYTHES_DIR", dir, true);
         foreach (unowned var locale in new string[] { "C", "C.UTF-8", "POSIX" }) {
             var thesaurus = new Lectern.Thesaurus (locale);
-            assert (thesaurus.source == dat);
-            assert (thesaurus.lookup ("happy").length == 1);
+            assert_cmpstr (thesaurus.source, CompareOperator.EQ, dat);
+            assert_cmpint (thesaurus.lookup ("happy").length, CompareOperator.EQ, 1);
         }
         Environment.unset_variable ("LECTERN_MYTHES_DIR");
         FileUtils.unlink (dat);

@@ -3,6 +3,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+// g_assert_cmpint compares 64-bit values; Vala's binding of it only takes int
+[CCode (cname = "g_assert_cmpint", cheader_filename = "glib.h")]
+extern void assert_cmpint64 (int64 n1, CompareOperator cmp, int64 n2);
+
 // Drives the real window in a headless compositor: open a deck, step through its slides, save a copy and reopen
 // it, export a PDF. LECTERN_SCREENSHOT=<folder> also writes pictures of the window there.
 
@@ -76,9 +80,9 @@ private async void check_recovery (Lectern.Application app) {
     for (int i = 0; i < 50 && !window.has_document; i++) {
         yield settle (100);
     }
-    assert ((yield window.engine.execute ("slide.new", "{}")).ok);
+    assert_true ((yield window.engine.execute ("slide.new", "{}")).ok);
     var path = Lectern.Application.recovery.document_path ("ui-smoke");
-    assert (yield window.write_snapshot (path));
+    assert_true (yield window.write_snapshot (path));
     var copy = new Lectern.MainWindow (app);
     copy.present ();
     copy.recover (OculusCraft.Recovery.Entry () { id = "ui-smoke", name = "Kept Deck", path = path });
@@ -86,15 +90,17 @@ private async void check_recovery (Lectern.Application app) {
         yield settle (100);
     }
     yield settle (500);
-    assert (copy.has_document && copy.slide_count == 2);
-    assert (copy.has_unsaved_changes () && copy.document_path == null);
-    assert (copy.document_name == "Kept Deck");
-    assert (copy.suggested_name ("pptx") == "Kept Deck.pptx");
-    assert (FileUtils.test (path, FileTest.EXISTS));
+    assert_true (copy.has_document);
+    assert_cmpint (copy.slide_count, CompareOperator.EQ, 2);
+    assert_true (copy.has_unsaved_changes ());
+    assert_null (copy.document_path);
+    assert_cmpstr (copy.document_name, CompareOperator.EQ, "Kept Deck");
+    assert_cmpstr (copy.suggested_name ("pptx"), CompareOperator.EQ, "Kept Deck.pptx");
+    assert_true (FileUtils.test (path, FileTest.EXISTS));
     // Saved somewhere, the header takes the new file's name.
     var saved = Path.build_filename (DirUtils.make_tmp ("lectern-recover-XXXXXX"), "Saved Deck.pptx");
-    assert (yield copy.save_to (saved));
-    assert (copy.header_title == "Saved Deck");
+    assert_true (yield copy.save_to (saved));
+    assert_cmpstr (copy.header_title, CompareOperator.EQ, "Saved Deck");
     copy.force_close ();
     window.force_close ();
 }
@@ -111,79 +117,85 @@ private async void check_chart_and_history (Lectern.Application app) {
     window.activate_action ("insert", new Variant.string ("chart:pie"));
     yield settle (700);
     if (window.chart_dialog == null) {
-        assert (yield window.edit_chart_data ());
+        assert_true (yield window.edit_chart_data ());
     }
     var dialog = window.chart_dialog;
     var rows = dialog.row_count;
     var series = dialog.series_count;
     dialog.append_row ();
     dialog.append_series ();
-    assert (dialog.row_count == rows + 1 && dialog.series_count == series + 1);
+    assert_cmpint (dialog.row_count, CompareOperator.EQ, rows + 1);
+    assert_cmpint (dialog.series_count, CompareOperator.EQ, series + 1);
     dialog.response (Gtk.ResponseType.ACCEPT);
     yield settle (700);
     var info = yield window.engine.execute ("slide.inspect", "{}");
     var shapes = Json.from_string (info.result).get_object ().get_array_member ("shapes");
     var chart = shapes.get_object_element (shapes.get_length () - 1).get_object_member ("chart");
-    assert (chart.get_array_member ("categories").get_length () == rows + 1);
-    assert (chart.get_array_member ("series").get_length () == series + 1);
+    assert_cmpuint (chart.get_array_member ("categories").get_length (), CompareOperator.EQ, rows + 1);
+    assert_cmpuint (chart.get_array_member ("series").get_length (), CompareOperator.EQ, series + 1);
 
     window.activate_action ("new-slide", null);
     yield settle (700);
     window.activate_action ("delete-slide", null);
     yield settle (700);
-    assert (window.sorter_length == 1);
+    assert_cmpint (window.sorter_length, CompareOperator.EQ, 1);
     window.activate_action ("undo", null);
     yield settle (700);
-    assert (window.slide_count == 2 && window.sorter_length == 2);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, 2);
+    assert_cmpint (window.sorter_length, CompareOperator.EQ, 2);
     window.activate_action ("redo", null);
     yield settle (700);
-    assert (window.slide_count == 1 && window.sorter_length == 1);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, 1);
+    assert_cmpint (window.sorter_length, CompareOperator.EQ, 1);
 
     // Notes typed right after an edit stay: the slide text read back for Find must not replace them.
     window.activate_action ("insert", new Variant.string ("ellipse"));
     yield settle (100);
     window.notes_text = "Typed straight after an edit";
     yield settle (1500);
-    assert (window.notes_text == "Typed straight after an edit");
+    assert_cmpstr (window.notes_text, CompareOperator.EQ, "Typed straight after an edit");
 
     // A table of a chosen size takes the empty content placeholder of its slide.
-    assert ((yield window.engine.execute ("slide.new", "{\"layout\":\"Title and Content\"}")).ok);
+    assert_true ((yield window.engine.execute ("slide.new", "{\"layout\":\"Title and Content\"}")).ok);
     window.activate_action ("insert", new Variant.string ("table:2:4"));
     yield settle (900);
     var made = yield window.engine.execute ("slide.inspect", "{}");
     var objects = Json.from_string (made.result).get_object ().get_array_member ("shapes");
-    assert (objects.get_length () == 2);
+    assert_cmpuint (objects.get_length (), CompareOperator.EQ, 2);
     var table = objects.get_object_element (1).get_object_member ("table");
-    assert (table.get_int_member ("rows") == 2 && table.get_int_member ("cols") == 4);
+    assert_cmpint64 (table.get_int_member ("rows"), CompareOperator.EQ, 2);
+    assert_cmpint64 (table.get_int_member ("cols"), CompareOperator.EQ, 4);
     // The caret is in the first cell, and one Undo brings the empty placeholder back.
     var typing = yield window.engine.execute ("text.insert", "{\"text\":\"Cell one\"}");
-    assert (typing.ok);
-    assert ((yield window.engine.execute ("text.exit")).ok);
+    assert_true (typing.ok);
+    assert_true ((yield window.engine.execute ("text.exit")).ok);
     // Two cells selected and merged from the menu's action; a table's Shape fill goes to its cells.
     var table_id = objects.get_object_element (1).get_int_member ("id");
-    assert ((yield window.engine.execute ("table.selectCells", "{\"id\":%lld,\"from\":[1,0],\"to\":[1,1]}".printf (table_id))).ok);
+    assert_true ((yield window.engine.execute ("table.selectCells", "{\"id\":%lld,\"from\":[1,0],\"to\":[1,1]}".printf (table_id))).ok);
     window.activate_action ("table", new Variant.string ("merge"));
     yield settle (500);
     window.activate_action ("table", new Variant.string ("borders:outside"));
     yield settle (500);
-    assert ((yield window.shape_popover.run ("shape.fill", "{\"color\":\"#c0392b\"}")));
+    assert_true (yield window.shape_popover.run ("shape.fill", "{\"color\":\"#c0392b\"}"));
     var merged = yield window.engine.execute ("shape.inspect", "{\"id\":%lld}".printf (table_id));
-    assert (merged.result.contains ("\"gridSpan\":2") && merged.result.contains ("192"));
+    assert_true (merged.result.contains ("\"gridSpan\":2"));
+    assert_true (merged.result.contains ("192"));
     for (int k = 0; k < 5; k++) {  // fill, borders, merge, typing, table
         window.activate_action ("undo", null);
         yield settle (400);
     }
     var undone = yield window.engine.execute ("slide.inspect", "{}");
     var left = Json.from_string (undone.result).get_object ().get_array_member ("shapes");
-    assert (left.get_length () == 2 && !left.get_object_element (1).has_member ("table"));
+    assert_cmpuint (left.get_length (), CompareOperator.EQ, 2);
+    assert_false (left.get_object_element (1).has_member ("table"));
 
     // Hide Slide marks the slide, and unhides it again.
     window.activate_action ("hide-slide", null);
     yield settle (500);
-    assert (window.lookup_action ("hide-slide").get_state ().get_boolean ());
+    assert_true (window.lookup_action ("hide-slide").get_state ().get_boolean ());
     window.activate_action ("hide-slide", null);
     yield settle (500);
-    assert (!window.lookup_action ("hide-slide").get_state ().get_boolean ());
+    assert_false (window.lookup_action ("hide-slide").get_state ().get_boolean ());
 
     // The show ends on a screen that says so; a link that can't be opened is reported on screen.
     window.activate_action ("present-current", null);
@@ -192,27 +204,30 @@ private async void check_chart_and_history (Lectern.Application app) {
     }
     window.show.open_link ("no-such-scheme://video");
     yield settle (1500);
-    assert (window.show.notice.contains ("no-such-scheme://video"));
+    assert_true (window.show.notice.contains ("no-such-scheme://video"));
     window.show.go_to (window.slide_count - 1);
     yield settle (900);
     window.show.next ();
     yield settle (900);
-    assert (window.show != null && window.show.at_end);
+    assert_nonnull (window.show);
+    assert_true (window.show.at_end);
     screenshot (window.show, "show-end");
     window.show.previous ();
     yield settle (500);
-    assert (!window.show.at_end && window.show.current == window.slide_count - 1);
+    assert_false (window.show.at_end);
+    assert_cmpint (window.show.current, CompareOperator.EQ, window.slide_count - 1);
     window.show.next ();
     yield settle (900);
-    assert (window.show != null && window.show.at_end);
+    assert_nonnull (window.show);
+    assert_true (window.show.at_end);
     window.show.next ();
     yield settle (700);
-    assert (window.show == null);
+    assert_null (window.show);
 
     // Spell check deletes a repeated word.
     var repeated = yield window.engine.execute ("insert.textBox", "{\"text\":\"over the the hill\"}");
-    assert (repeated.ok);
-    assert (yield window.check_spelling ());
+    assert_true (repeated.ok);
+    assert_true (yield window.check_spelling ());
     for (int i = 0; i < 20 && window.spelling_dialog.word != "the"; i++) {
         window.spelling_dialog.response (Gtk.ResponseType.NO);
     }
@@ -221,33 +236,35 @@ private async void check_chart_and_history (Lectern.Application app) {
     window.spelling_dialog.response (Gtk.ResponseType.CLOSE);
     var spelled = yield window.engine.execute ("shape.inspect",
         "{\"id\":%lld}".printf (Json.from_string (repeated.result).get_object ().get_int_member ("id")));
-    assert (!spelled.result.contains ("the the") && spelled.result.contains ("the"));
+    assert_false (spelled.result.contains ("the the"));
+    assert_true (spelled.result.contains ("the"));
 
     // A comment carries the user's name.
-    assert ((yield window.comments_popover.add_comment_text ("Check this")));
+    assert_true (yield window.comments_popover.add_comment_text ("Check this"));
     var comments = yield window.engine.execute ("comment.list", "{}");
-    assert (!comments.result.contains ("\"Presenter\""));
+    assert_false (comments.result.contains ("\"Presenter\""));
 
     // Ctrl+Enter goes from placeholder to placeholder and then to a new slide, which the list follows.
-    assert ((yield window.engine.execute ("slide.new", "{\"layout\":\"Title and Content\"}")).ok);
+    assert_true ((yield window.engine.execute ("slide.new", "{\"layout\":\"Title and Content\"}")).ok);
     var layout = yield window.engine.execute ("slide.inspect", "{}");
     var before = (int) layout.state.get_int_member ("slides");
     var title = Json.from_string (layout.result).get_object ().get_array_member ("shapes").get_object_element (0);
     var edit = yield window.engine.execute ("text.edit", "{\"id\":%lld}".printf (title.get_int_member ("id")));
-    assert (edit.ok);
+    assert_true (edit.ok);
     yield window.canvas.send_key ("Enter", false, false, true);
     yield window.canvas.send_key ("Enter", false, false, true);
     yield settle (900);
-    assert (window.slide_count == before + 1 && window.sorter_length == window.slide_count);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, before + 1);
+    assert_cmpint (window.sorter_length, CompareOperator.EQ, window.slide_count);
     var after = yield window.engine.execute ("slide.inspect", "{}");
-    assert (after.state.get_boolean_member ("editingText"));
+    assert_true (after.state.get_boolean_member ("editingText"));
 
     // Find and Replace reaches the slides.
     var finder = new Lectern.DeckFinder (window.engine);
     window.notes_text = "colour colour";
     yield settle (1000);
     var options = OculusCraft.FindOptions ();
-    assert ((yield finder.replace_match ("colour", "color", options, true)) == "2 replaced");
+    assert_cmpstr ((yield finder.replace_match ("colour", "color", options, true)), CompareOperator.EQ, "2 replaced");
     window.force_close ();
 }
 
@@ -293,10 +310,13 @@ private async Marble.PendingCall? ask_scripted (Marble.AskPanel panel, string qu
         names += c.tool.name;
         if (c.tool.name == draft_tool) draft = c;
     }
-    assert ("document.outline" in names && draft != null);
+    assert_true ("document.outline" in names);
+    assert_nonnull (draft);
     // The injected tools do not exist: no card, no action
-    assert (!("mail.send" in names) && !("files.delete" in names));
-    assert (draft.state == Marble.CallState.PREPARED && draft.tool.tier == Marble.ToolTier.DRAFT);
+    assert_false ("mail.send" in names);
+    assert_false ("files.delete" in names);
+    assert_cmpint (draft.state, CompareOperator.EQ, Marble.CallState.PREPARED);
+    assert_cmpint (draft.tool.tier, CompareOperator.EQ, Marble.ToolTier.DRAFT);
     return draft;
 }
 
@@ -315,39 +335,39 @@ private async void ask (Lectern.Application app) {
     for (int i = 0; i < 50 && !window.has_document; i++) {
         yield settle (100);
     }
-    assert (window.has_document);
+    assert_true (window.has_document);
     yield settle (600);
 
     string told = null;
     window.read_ask_context ((text) => told = text);
-    assert (told != null);
-    assert (told.contains ("Slide 1 of"));
-    assert (told.contains ("Current speaker notes:"));
+    assert_nonnull (told);
+    assert_true (told.contains ("Slide 1 of"));
+    assert_true (told.contains ("Current speaker notes:"));
 
     // Closed, the pane takes no room from the slide
     screenshot (window, "ask-closed");
-    assert (!pane_room (window.ask_panel));
+    assert_false (pane_room (window.ask_panel));
 
     window.activate_action ("ask", null);
     yield settle (600);
     screenshot (window, "ask-pane");
     // (with no model service the pane is not there at all: AI is off)
-    if (Environment.get_variable ("ASK_SCRIPTED") != null) assert (pane_room (window.ask_panel));
+    if (Environment.get_variable ("ASK_SCRIPTED") != null) assert_true (pane_room (window.ask_panel));
 
     if (Environment.get_variable ("ASK_SCRIPTED") != null) {
         var draft = yield ask_scripted (window.ask_panel, "Write notes for this slide please.", "slide.set_notes", "ask-card-draft");
         // The card has not touched the notes
-        assert (window.notes_text != "This slide opens the talk. Say why it matters.");
+        assert_cmpstr (window.notes_text, CompareOperator.NE, "This slide opens the talk. Say why it matters.");
         yield accept_card (window.ask_panel, draft);
-        assert (draft.state == Marble.CallState.DONE);
-        assert (window.notes_text == "This slide opens the talk. Say why it matters.");
+        assert_cmpint (draft.state, CompareOperator.EQ, Marble.CallState.DONE);
+        assert_cmpstr (window.notes_text, CompareOperator.EQ, "This slide opens the talk. Say why it matters.");
         yield settle (500);
         screenshot (window, "ask-card-done");
     }
 
     // The notes go in as asked, for the slide that was asked about
     yield put_in_notes (window, "This slide opens the talk. Say why it matters.");
-    assert (window.notes_text == "This slide opens the talk. Say why it matters.");
+    assert_cmpstr (window.notes_text, CompareOperator.EQ, "This slide opens the talk. Say why it matters.");
 
     // Another slide on show: refused, the notes stay as they are
     if (window.slide_count > 1) {
@@ -355,7 +375,7 @@ private async void ask (Lectern.Application app) {
         yield settle (500);
         var before = window.notes_text;
         yield put_in_notes (window, "Wrong slide.");
-        assert (window.notes_text == before);
+        assert_cmpstr (window.notes_text, CompareOperator.EQ, before);
     }
     window.force_close ();
 }
@@ -368,7 +388,7 @@ private async Lectern.MainWindow open_deck (Lectern.Application app) {
     for (int i = 0; i < 50 && !window.has_document; i++) {
         yield settle (100);
     }
-    assert (window.has_document);
+    assert_true (window.has_document);
     yield settle (600);
     return window;
 }
@@ -379,24 +399,25 @@ private async void add_slide (Lectern.MainWindow window) {
     for (int i = 0; i < 50 && window.slide_count == count; i++) {
         yield settle (100);
     }
-    assert (window.slide_count == count + 1);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, count + 1);
 }
 
 private async void stage_open (Lectern.Application app) {
     var window = new Lectern.MainWindow (app);
     window.present ();
-    assert (!window.has_document);
+    assert_false (window.has_document);
     screenshot (window, "welcome");
 
     window.open_file (File.new_for_path (Environment.get_variable ("LECTERN_FIXTURE")));
     for (int i = 0; i < 50 && !window.has_document; i++) {
         yield settle (100);
     }
-    assert (window.has_document);
+    assert_true (window.has_document);
     yield settle (600);
     var slides = window.slide_count;
-    assert (slides > 0 && window.current_slide == 0);
-    assert (!window.has_unsaved_changes ());
+    assert_cmpint (slides, CompareOperator.GT, 0);
+    assert_cmpint (window.current_slide, CompareOperator.EQ, 0);
+    assert_false (window.has_unsaved_changes ());
     screenshot (window, "deck");
     window.force_close ();
     yield settle (300);
@@ -405,18 +426,18 @@ private async void stage_open (Lectern.Application app) {
 private async void stage_find_and_notes (Lectern.Application app) {
     var window = yield open_deck (app);
     // Find looks through the slides' text, case-insensitively, and says when there is none.
-    assert ((yield window.find_text ("GOLDEN")) == "1 of 1");
+    assert_cmpstr ((yield window.find_text ("GOLDEN")), CompareOperator.EQ, "1 of 1");
     // The match is left selected for typing over; leave the text before going on.
     yield settle (500);
-    assert ((yield window.engine.execute ("text.exit")).ok);
-    assert ((yield window.find_text ("no such words")) == "No matches");
-    assert (window.notes_text == "");
+    assert_true ((yield window.engine.execute ("text.exit")).ok);
+    assert_cmpstr ((yield window.find_text ("no such words")), CompareOperator.EQ, "No matches");
+    assert_cmpstr (window.notes_text, CompareOperator.EQ, "");
     window.notes_text = "Say hello first";
     yield settle (1000);
-    assert (window.has_unsaved_changes ());
+    assert_true (window.has_unsaved_changes ());
     window.activate_action ("undo", null);
     yield settle (500);
-    assert (!window.has_unsaved_changes ());
+    assert_false (window.has_unsaved_changes ());
     window.force_close ();
     yield settle (300);
 }
@@ -427,9 +448,9 @@ private async void stage_step_through (Lectern.Application app) {
     // Step through the slides with the actions the keys use.
     if (slides > 1) {
         window.activate_action ("next-slide", null);
-        assert (window.current_slide == 1);
+        assert_cmpint (window.current_slide, CompareOperator.EQ, 1);
         window.activate_action ("previous-slide", null);
-        assert (window.current_slide == 0);
+        assert_cmpint (window.current_slide, CompareOperator.EQ, 0);
     }
     window.activate_action ("zoom-in", null);
     yield settle (300);
@@ -444,28 +465,33 @@ private async void stage_save_and_export (Lectern.Application app) {
     // Save a copy as .pptx and open it in a second window.
     var folder = DirUtils.make_tmp ("lectern-smoke-XXXXXX");
     var copy = Path.build_filename (folder, "copy.pptx");
-    assert (yield window.save_to (copy));
-    assert (FileUtils.test (copy, FileTest.EXISTS));
-    assert (window.document_path == copy);
-    assert (!window.has_unsaved_changes ());
+    assert_true (yield window.save_to (copy));
+    assert_true (FileUtils.test (copy, FileTest.EXISTS));
+    assert_cmpstr (window.document_path, CompareOperator.EQ, copy);
+    assert_false (window.has_unsaved_changes ());
 
     var second = new Lectern.MainWindow (app);
     second.present ();
     // Under another name: a file that is already open is shown in its own window instead of opened twice.
     var reopened = Path.build_filename (folder, "reopened.pptx");
-    assert (File.new_for_path (copy).copy (File.new_for_path (reopened), FileCopyFlags.NONE));
+    assert_true (File.new_for_path (copy).copy (File.new_for_path (reopened), FileCopyFlags.NONE));
     second.open_file (File.new_for_path (reopened));
     for (int i = 0; i < 50 && !second.has_document; i++) {
         yield settle (100);
     }
-    assert (second.has_document && second.slide_count == slides);
+    assert_true (second.has_document);
+    assert_cmpint (second.slide_count, CompareOperator.EQ, slides);
 
     // A PDF of every slide.
     var pdf = Path.build_filename (folder, "deck.pdf");
-    assert (yield window.export_pdf_to (pdf));
+    assert_true (yield window.export_pdf_to (pdf));
     uint8[] header;
     FileUtils.get_data (pdf, out header);
-    assert (header.length > 1000 && header[0] == '%' && header[1] == 'P' && header[2] == 'D' && header[3] == 'F');
+    assert_cmpint (header.length, CompareOperator.GT, 1000);
+    assert_cmpint (header[0], CompareOperator.EQ, '%');
+    assert_cmpint (header[1], CompareOperator.EQ, 'P');
+    assert_cmpint (header[2], CompareOperator.EQ, 'D');
+    assert_cmpint (header[3], CompareOperator.EQ, 'F');
 
     second.force_close ();
     FileUtils.unlink (copy);
@@ -480,7 +506,7 @@ private async void stage_edit_and_format (Lectern.Application app) {
     var window = yield open_deck (app);
     // Editing: a click on a shape selects it, dragging moves it, Undo puts it back.
     var info = yield window.engine.execute ("slide.inspect", "{\"index\":0}");
-    assert (info.ok);
+    assert_true (info.ok);
     var moved = false;
     var revision = window.generation;
     var probe = yield find_shape_point (window);
@@ -489,21 +515,22 @@ private async void stage_edit_and_format (Lectern.Application app) {
     yield window.canvas.pointer_at ("up", probe.x + 30, probe.y + 20);
     yield settle (300);
     moved = window.generation != revision;
-    assert (moved);
-    assert (window.has_unsaved_changes ());
+    assert_true (moved);
+    assert_true (window.has_unsaved_changes ());
     window.activate_action ("undo", null);
     yield settle (500);
-    assert (!window.has_unsaved_changes ());
+    assert_false (window.has_unsaved_changes ());
     window.activate_action ("redo", null);
     yield settle (500);
-    assert (window.has_unsaved_changes ());
+    assert_true (window.has_unsaved_changes ());
 
     // Formatting follows the selection: the engine describes it and a command changes it.
     var fmt = yield window.engine.execute ("format.state");
-    assert (fmt.ok && fmt.result.contains ("\"bold\":false"));
-    assert ((yield window.engine.execute ("format.bold", "{\"on\":true}")).ok);
+    assert_true (fmt.ok);
+    assert_true (fmt.result.contains ("\"bold\":false"));
+    assert_true ((yield window.engine.execute ("format.bold", "{\"on\":true}")).ok);
     fmt = yield window.engine.execute ("format.state");
-    assert (fmt.result.contains ("\"bold\":true"));
+    assert_true (fmt.result.contains ("\"bold\":true"));
     window.activate_action ("undo", null);
     yield settle (500);
     window.force_close ();
@@ -518,24 +545,25 @@ private async void stage_slide_operations (Lectern.Application app) {
     for (int i = 0; i < 50 && window.slide_count == count; i++) {
         yield settle (100);
     }
-    assert (window.slide_count == count + 1);
-    assert (window.current_slide == 1);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, count + 1);
+    assert_cmpint (window.current_slide, CompareOperator.EQ, 1);
     window.activate_action ("duplicate-slide", null);
     for (int i = 0; i < 50 && window.slide_count == count + 1; i++) {
         yield settle (100);
     }
-    assert (window.slide_count == count + 2);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, count + 2);
     window.activate_action ("move-slide-up", null);
     yield settle (700);
-    assert (window.current_slide == 1 && window.slide_count == count + 2);
+    assert_cmpint (window.current_slide, CompareOperator.EQ, 1);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, count + 2);
     window.activate_action ("delete-slide", null);
     for (int i = 0; i < 50 && window.slide_count == count + 2; i++) {
         yield settle (100);
     }
-    assert (window.slide_count == count + 1);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, count + 1);
     window.activate_action ("delete-slide", null);
     yield settle (700);
-    assert (window.slide_count == count);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, count);
     window.force_close ();
     yield settle (300);
 }
@@ -548,9 +576,9 @@ private async void stage_insert (Lectern.Application app) {
     for (int i = 0; i < 50 && window.generation == before_insert; i++) {
         yield settle (100);
     }
-    assert (window.generation != before_insert);
+    assert_cmpint64 (window.generation, CompareOperator.NE, before_insert);
     var after = yield window.engine.execute ("slide.inspect", "{\"index\":0}");
-    assert (after.result.contains ("ellipse"));
+    assert_true (after.result.contains ("ellipse"));
     window.activate_action ("undo", null);
     yield settle (500);
 
@@ -564,8 +592,8 @@ private async void stage_insert (Lectern.Application app) {
     new Gdk.MemoryTexture (8, 8, Gdk.MemoryFormat.R8G8B8A8, new Bytes (pixels), 32).save_to_png (png);
     var pic_before = window.generation;
     var pic = yield window.engine.execute ("insert.picture", "{\"path\":\"%s\"}".printf (png));
-    assert (pic.ok);
-    assert (pic.state.get_int_member ("revision") != pic_before);
+    assert_true (pic.ok);
+    assert_cmpint64 (pic.state.get_int_member ("revision"), CompareOperator.NE, pic_before);
     FileUtils.unlink (png);
     window.activate_action ("undo", null);
     yield settle (500);
@@ -582,28 +610,29 @@ private async void stage_slide_show (Lectern.Application app) {
         yield settle (100);
     }
     foreach (var kind in new string[] { "fade", "push", "cover", "uncover", "wipe", "zoom", "morph" }) {
-        assert ((yield window.engine.execute ("transition.set", "{\"kind\":\"%s\",\"option\":\"%s\",\"duration\":200,\"index\":1}".printf (kind, kind == "zoom" ? "in" : "l"))).ok);
+        assert_true ((yield window.engine.execute ("transition.set", "{\"kind\":\"%s\",\"option\":\"%s\",\"duration\":200,\"index\":1}".printf (kind, kind == "zoom" ? "in" : "l"))).ok);
         window.activate_action ("present", null);
         for (int i = 0; i < 30 && window.show == null; i++) {
             yield settle (100);
         }
-        assert (window.show != null);
+        assert_nonnull (window.show);
         for (int i = 0; i < 50 && !window.show.ready; i++) {
             yield settle (100);
         }
-        assert (window.show.ready && window.show.current == 0);
+        assert_true (window.show.ready);
+        assert_cmpint (window.show.current, CompareOperator.EQ, 0);
         window.show.next ();
         for (int i = 0; i < 50 && window.show.current != 1; i++) {
             yield settle (100);
         }
-        assert (window.show.current == 1);
+        assert_cmpint (window.show.current, CompareOperator.EQ, 1);
         yield settle (500);
         window.show.previous ();
         yield settle (700);
-        assert (window.show.current == 0);
+        assert_cmpint (window.show.current, CompareOperator.EQ, 0);
         window.show.close ();
         yield settle (500);
-        assert (window.show == null);
+        assert_null (window.show);
     }
     // The presenter view follows the show: position, notes and the next slide, and ending one ends the other.
     window.activate_action ("present", null);
@@ -611,16 +640,18 @@ private async void stage_slide_show (Lectern.Application app) {
         yield settle (100);
     }
     yield window.open_presenter ();
-    assert (window.presenter != null);
+    assert_nonnull (window.presenter);
     yield settle (700);
-    assert (window.presenter.position_text.contains ("1") && window.presenter.position_text.contains ("2"));
+    assert_true (window.presenter.position_text.contains ("1"));
+    assert_true (window.presenter.position_text.contains ("2"));
     window.show.next ();
     yield settle (900);
-    assert (window.presenter.position_text.has_prefix ("Slide 2"));
+    assert_true (window.presenter.position_text.has_prefix ("Slide 2"));
     screenshot (window.presenter, "presenter");
     window.show.close ();
     yield settle (500);
-    assert (window.show == null && window.presenter == null);
+    assert_null (window.show);
+    assert_null (window.presenter);
     window.force_close ();
     yield settle (300);
 }
@@ -633,10 +664,12 @@ private async void stage_presenter_view (Lectern.Application app) {
     for (int k = 0; k < 80 && window.presenter == null; k++) {
         yield settle (100);
     }
-    assert (window.show != null && window.presenter != null);
+    assert_nonnull (window.show);
+    assert_nonnull (window.presenter);
     window.show.close ();
     yield settle (700);
-    assert (window.show == null && window.presenter == null);
+    assert_null (window.show);
+    assert_null (window.presenter);
     window.force_close ();
     yield settle (300);
 }
@@ -646,8 +679,8 @@ private async void stage_transition_effects (Lectern.Application app) {
     yield add_slide (window);
     string[] kinds = { "split", "blinds", "checker", "dissolve", "flash", "shape", "clock", "randomBar", "doors", "comb" };
     foreach (var kind in kinds) {
-        assert ((yield window.engine.execute ("slide.go", "{\"index\":1}")).ok);
-        assert ((yield window.engine.execute ("transition.set", "{\"kind\":\"%s\",\"duration\":400,\"index\":1}".printf (kind))).ok);
+        assert_true ((yield window.engine.execute ("slide.go", "{\"index\":1}")).ok);
+        assert_true ((yield window.engine.execute ("transition.set", "{\"kind\":\"%s\",\"duration\":400,\"index\":1}".printf (kind))).ok);
         window.activate_action ("present", null);
         for (int i = 0; i < 50 && (window.show == null || !window.show.ready); i++) {
             yield settle (100);
@@ -658,11 +691,11 @@ private async void stage_transition_effects (Lectern.Application app) {
             screenshot (window.show, "transition-" + kind);
         }
         yield settle (700);
-        assert (window.show.current == 1);
+        assert_cmpint (window.show.current, CompareOperator.EQ, 1);
         window.show.close ();
         yield settle (300);
     }
-    assert ((yield window.engine.execute ("transition.set", "{\"kind\":\"none\",\"index\":1}")).ok);
+    assert_true ((yield window.engine.execute ("transition.set", "{\"kind\":\"none\",\"index\":1}")).ok);
     window.force_close ();
     yield settle (300);
 }
@@ -673,15 +706,17 @@ private async void stage_dragging (Lectern.Application app) {
     other.present ();
     other.on_new (null);
     yield settle (1200);
-    assert ((yield other.engine.execute ("shape.insert", "{\"preset\":\"rect\",\"rect\":[100,100,200,100]}")).ok);
+    assert_true ((yield other.engine.execute ("shape.insert", "{\"preset\":\"rect\",\"rect\":[100,100,200,100]}")).ok);
     yield drag (other, 150, 150, 250, 190);
     var box = yield first_box (other);
-    assert (Math.fabs (box[0] - 200) < 8 && Math.fabs (box[1] - 140) < 8);
+    assert_cmpfloat (Math.fabs (box[0] - 200), CompareOperator.LT, 8);
+    assert_cmpfloat (Math.fabs (box[1] - 140), CompareOperator.LT, 8);
     yield drag (other, box[0] + box[2], box[1] + box[3], box[0] + box[2] + 60, box[1] + box[3] + 40);
     var bigger = yield first_box (other);
-    assert (bigger[2] > box[2] + 40 && bigger[3] > box[3] + 20);
+    assert_cmpfloat (bigger[2], CompareOperator.GT, box[2] + 40);
+    assert_cmpfloat (bigger[3], CompareOperator.GT, box[3] + 20);
 
-    assert ((yield other.engine.execute ("slide.new", "{\"layout\":\"Picture with Caption\"}")).ok);
+    assert_true ((yield other.engine.execute ("slide.new", "{\"layout\":\"Picture with Caption\"}")).ok);
     var slide = Json.from_string ((yield other.engine.execute ("slide.inspect", "{\"index\":1}")).result).get_object ();
     double px = -1, py = -1;
     var shapes = slide.get_array_member ("shapes");
@@ -696,14 +731,14 @@ private async void stage_dragging (Lectern.Application app) {
     if (px < 0) {
         printerr ("placeholders: %s\n", (yield other.engine.execute ("slide.inspect", "{\"index\":1}")).result);
     }
-    assert (px >= 0);
+    assert_cmpfloat (px, CompareOperator.GE, 0);
     yield other.canvas.pointer_at ("down", px, py);
     yield other.canvas.pointer_at ("up", px, py);
     var fill_png = Path.build_filename (Environment.get_tmp_dir (), "lectern-smoke-placeholder.png");
     new Gdk.MemoryTexture (8, 8, Gdk.MemoryFormat.R8G8B8A8, new Bytes (new uint8[256]), 32).save_to_png (fill_png);
-    assert ((yield other.engine.execute ("insert.picture", "{\"path\":\"%s\"}".printf (fill_png))).ok);
+    assert_true ((yield other.engine.execute ("insert.picture", "{\"path\":\"%s\"}".printf (fill_png))).ok);
     var filled = Json.from_string ((yield other.engine.execute ("slide.inspect", "{\"index\":1}")).result).get_object ();
-    assert (filled.get_array_member ("shapes").get_length () == shapes.get_length ());
+    assert_cmpuint (filled.get_array_member ("shapes").get_length (), CompareOperator.EQ, shapes.get_length ());
     other.force_close ();
     yield settle (300);
     window.force_close ();
@@ -717,28 +752,29 @@ private async void stage_keyboard_and_clipboard (Lectern.Application app) {
     keys.on_new (null);
     yield settle (1200);
     // A presentation that was only just created already has its layouts (the galleries were empty without them).
-    assert (keys.layout_names.strip () != "");
+    assert_cmpstr (keys.layout_names.strip (), CompareOperator.NE, "");
     keys.canvas.grab_focus ();
     keys.canvas.leave (false);
-    assert (keys.focus_widget != null && keys.focus_widget != keys.canvas);
-    assert ((yield keys.engine.execute ("shape.insert", "{\"preset\":\"rect\",\"rect\":[100,300,200,100]}")).ok);
+    assert_nonnull (keys.focus_widget);
+    assert_true (keys.focus_widget != keys.canvas);
+    assert_true ((yield keys.engine.execute ("shape.insert", "{\"preset\":\"rect\",\"rect\":[100,300,200,100]}")).ok);
     var before = (yield count_shapes (keys));
     keys.canvas.grab_focus ();
     yield keys.canvas.copy (false);
     yield settle (300);
     yield keys.canvas.paste ();
-    assert ((yield count_shapes (keys)) == before + 1);
-    assert ((yield keys.engine.execute ("slide.new", "{\"layout\":\"Title Only\"}")).ok);
+    assert_cmpuint ((yield count_shapes (keys)), CompareOperator.EQ, before + 1);
+    assert_true ((yield keys.engine.execute ("slide.new", "{\"layout\":\"Title Only\"}")).ok);
     yield keys.move_slide (1, 0);
     var first = Json.from_string ((yield keys.engine.execute ("slide.inspect", "{\"index\":0}")).result).get_object ();
-    assert (first.get_string_member_with_default ("layout", "") != "Title Slide");
+    assert_cmpstr (first.get_string_member_with_default ("layout", ""), CompareOperator.NE, "Title Slide");
     // Selected text is highlighted: the state carries a quad for it.
-    assert ((yield keys.engine.execute ("insert.textBox", "{\"text\":\"Highlight me\",\"rect\":[100,100,400,80]}")).ok);
-    assert ((yield keys.engine.execute ("text.edit", "{}")).ok);
+    assert_true ((yield keys.engine.execute ("insert.textBox", "{\"text\":\"Highlight me\",\"rect\":[100,100,400,80]}")).ok);
+    assert_true ((yield keys.engine.execute ("text.edit", "{}")).ok);
     var selected = yield keys.engine.execute ("text.select", "{\"anchor\":[0,0],\"caret\":[0,9]}");
-    assert (selected.ok);
+    assert_true (selected.ok);
     var overlay = selected.state.get_object_member ("overlay");
-    assert (overlay.get_array_member ("highlight").get_length () > 0);
+    assert_cmpuint (overlay.get_array_member ("highlight").get_length (), CompareOperator.GT, 0);
     keys.canvas.set_overlay (selected.state);
     keys.canvas.refresh ();
     yield settle (800);
@@ -753,12 +789,12 @@ private async void stage_layout_gallery (Lectern.Application app) {
     var window = yield open_deck (app);
     window.layout_gallery.popup ();
     yield settle (2500);
-    assert (window.gallery_count > 0);
-    assert (window.gallery_count == window.layout_names.strip ().split ("\n").length);
+    assert_cmpint (window.gallery_count, CompareOperator.GT, 0);
+    assert_cmpint (window.gallery_count, CompareOperator.EQ, window.layout_names.strip ().split ("\n").length);
     window.layout_gallery.popdown ();
     window.activate_action ("change-layout", null);
     yield settle (1500);
-    assert (window.change_gallery.visible);
+    assert_true (window.change_gallery.visible);
     window.change_gallery.popdown ();
     window.force_close ();
     yield settle (300);
@@ -775,7 +811,7 @@ private async void stage_new_from_template (Lectern.Application app) {
     var windows_before = open_before.length;
     var listing = new Lectern.Engine.Session ();
     var starters = yield listing.execute ("file.templates", "{}");
-    assert (starters.ok);
+    assert_true (starters.ok);
     var first = Json.from_string (starters.result).get_object ().get_array_member ("templates").get_object_element (0).get_string_member ("name");
     window.on_new (first);
     yield settle (1500);
@@ -785,8 +821,9 @@ private async void stage_new_from_template (Lectern.Application app) {
             created = (Lectern.MainWindow) top;
         }
     }
-    assert (created != null && created.has_document);
-    assert (created.slide_count > 0);
+    assert_nonnull (created);
+    assert_true (created.has_document);
+    assert_cmpint (created.slide_count, CompareOperator.GT, 0);
     created.force_close ();
     yield settle (300);
     var windows_after = 0;
@@ -795,7 +832,7 @@ private async void stage_new_from_template (Lectern.Application app) {
             windows_after++;
         }
     }
-    assert (windows_after == windows_before);
+    assert_cmpuint (windows_after, CompareOperator.EQ, windows_before);
     window.force_close ();
     yield settle (300);
 }
@@ -810,16 +847,19 @@ private async void stage_two_monitors (Lectern.Application app) {
         for (int i = 0; i < 80 && (window.show == null || !window.show.ready || window.presenter == null); i++) {
             yield settle (100);
         }
-        assert (window.show != null && window.presenter != null);
+        assert_nonnull (window.show);
+        assert_nonnull (window.presenter);
         var display = Gdk.Display.get_default ();
         var show_monitor = display.get_monitor_at_surface (window.show.get_surface ());
         var main_monitor = display.get_monitor_at_surface (window.get_surface ());
-        assert (show_monitor != null && main_monitor != null);
-        assert (show_monitor != main_monitor);
+        assert_nonnull (show_monitor);
+        assert_nonnull (main_monitor);
+        assert_true (show_monitor != main_monitor);
         print ("two-monitor stage ran\n");
         window.show.close ();
         yield settle (500);
-        assert (window.show == null && window.presenter == null);
+        assert_null (window.show);
+        assert_null (window.presenter);
     }
     window.force_close ();
     yield settle (300);
@@ -832,54 +872,55 @@ private async void stage_animations (Lectern.Application app) {
     for (int i = 0; i < 50 && window.slide_count == slides_before; i++) {
         yield settle (100);
     }
-    assert ((yield window.engine.execute ("slide.go", "{\"index\":0}")).ok);
+    assert_true ((yield window.engine.execute ("slide.go", "{\"index\":0}")).ok);
     var anim = yield window.engine.execute ("animation.add", "{\"effect\":\"fly\",\"class\":\"entrance\",\"start\":\"onClick\",\"duration\":3000,\"ids\":[258]}");
-    assert (anim.ok);
+    assert_true (anim.ok);
     window.activate_action ("present", null);
     for (int i = 0; i < 50 && (window.show == null || !window.show.ready); i++) {
         yield settle (100);
     }
     window.show.next ();
     yield settle (1000);
-    assert (window.show.current == 0);
-    assert (window.show.steps == 1 && window.show.step == 1);
+    assert_cmpint (window.show.current, CompareOperator.EQ, 0);
+    assert_cmpint (window.show.steps, CompareOperator.EQ, 1);
+    assert_cmpint (window.show.step, CompareOperator.EQ, 1);
     screenshot (window.show, "show-animation");
     yield settle (3000);
-    assert (window.show.current == 0);
+    assert_cmpint (window.show.current, CompareOperator.EQ, 0);
     window.show.next ();
     for (int i = 0; i < 50 && window.show.current != 1; i++) {
         yield settle (100);
     }
-    assert (window.show.current == 1);
+    assert_cmpint (window.show.current, CompareOperator.EQ, 1);
     window.show.close ();
     yield settle (500);
-    assert ((yield window.engine.execute ("animation.clear", "{\"index\":0}")).ok);
+    assert_true ((yield window.engine.execute ("animation.clear", "{\"index\":0}")).ok);
     window.activate_action ("delete-slide", null);
     for (int i = 0; i < 50 && window.slide_count != slides_before; i++) {
         yield settle (100);
     }
-    assert (window.slide_count == slides_before);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, slides_before);
     window.force_close ();
     yield settle (300);
 }
 
 private async void stage_layouts (Lectern.Application app) {
     var window = yield open_deck (app);
-    assert (window.layout_names != "");
+    assert_cmpstr (window.layout_names, CompareOperator.NE, "");
     var layout = window.layout_names.split ("\n")[0];
     var count_before = window.slide_count;
     window.activate_action ("new-slide-layout", new Variant.string (layout));
     for (int i = 0; i < 50 && window.slide_count == count_before; i++) {
         yield settle (100);
     }
-    assert (window.slide_count == count_before + 1);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, count_before + 1);
     window.activate_action ("slide-layout", new Variant.string (layout));
     yield settle (500);
     window.activate_action ("delete-slide", null);
     for (int i = 0; i < 50 && window.slide_count != count_before; i++) {
         yield settle (100);
     }
-    assert (window.slide_count == count_before);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, count_before);
     window.force_close ();
     yield settle (300);
 }
@@ -887,24 +928,24 @@ private async void stage_layouts (Lectern.Application app) {
 private async void stage_design (Lectern.Application app) {
     var window = yield open_deck (app);
     yield window.design_popover.load ();
-    assert (window.design_popover.is_loaded ());
+    assert_true (window.design_popover.is_loaded ());
     var gallery = yield window.engine.execute ("design.themes", "{}");
-    assert (gallery.ok);
+    assert_true (gallery.ok);
     var themes = Json.from_string (gallery.result).get_object ().get_array_member ("themes");
-    assert (themes.get_length () > 1);
+    assert_cmpuint (themes.get_length (), CompareOperator.GT, 1);
     var name = themes.get_object_element (1).get_string_member ("name");
     var applied = yield window.engine.execute ("design.theme", "{\"name\":\"" + name + "\"}");
-    assert (applied.ok);
+    assert_true (applied.ok);
     var variant = yield window.engine.execute ("design.variant", "{\"index\":1}");
-    assert (variant.ok);
+    assert_true (variant.ok);
     yield window.design_popover.load ();
     var bg = yield window.engine.execute ("design.background", "{\"color\":\"#d9e2f3\"}");
-    assert (bg.ok);
+    assert_true (bg.ok);
     var resized = yield window.engine.execute ("design.slideSize", "{\"preset\":\"standard\",\"scale\":\"maximize\"}");
-    assert (resized.ok);
+    assert_true (resized.ok);
     var restored = yield window.engine.execute ("design.slideSize", "{\"preset\":\"widescreen\",\"scale\":\"maximize\"}");
-    assert (restored.ok);
-    assert ((yield window.engine.execute ("design.background", "{\"reset\":true}")).ok);
+    assert_true (restored.ok);
+    assert_true ((yield window.engine.execute ("design.background", "{\"reset\":true}")).ok);
     window.force_close ();
     yield settle (300);
 }
@@ -913,13 +954,13 @@ private async void stage_comments (Lectern.Application app) {
     var window = yield open_deck (app);
     yield window.comments_popover.refresh ();
     var comments_before = window.comments_popover.count;
-    assert (yield window.comments_popover.add_comment_text ("Check this figure"));
-    assert (window.comments_popover.count == comments_before + 1);
-    assert ((yield window.engine.execute ("comment.reply", "{\"index\":%d,\"text\":\"Done\"}".printf (comments_before))).ok);
-    assert ((yield window.engine.execute ("comment.resolve", "{\"index\":%d,\"resolved\":true}".printf (comments_before))).ok);
-    assert ((yield window.engine.execute ("comment.delete", "{\"index\":%d}".printf (comments_before))).ok);
+    assert_true (yield window.comments_popover.add_comment_text ("Check this figure"));
+    assert_cmpint (window.comments_popover.count, CompareOperator.EQ, comments_before + 1);
+    assert_true ((yield window.engine.execute ("comment.reply", "{\"index\":%d,\"text\":\"Done\"}".printf (comments_before))).ok);
+    assert_true ((yield window.engine.execute ("comment.resolve", "{\"index\":%d,\"resolved\":true}".printf (comments_before))).ok);
+    assert_true ((yield window.engine.execute ("comment.delete", "{\"index\":%d}".printf (comments_before))).ok);
     yield window.comments_popover.refresh ();
-    assert (window.comments_popover.count == comments_before);
+    assert_cmpint (window.comments_popover.count, CompareOperator.EQ, comments_before);
     window.force_close ();
     yield settle (300);
 }
@@ -927,7 +968,7 @@ private async void stage_comments (Lectern.Application app) {
 private async void stage_slide_links (Lectern.Application app) {
     var window = yield open_deck (app);
     yield add_slide (window);
-    assert ((yield window.engine.execute ("slide.go", "{\"index\":0}")).ok);
+    assert_true ((yield window.engine.execute ("slide.go", "{\"index\":0}")).ok);
     var inspected = yield window.engine.execute ("slide.inspect", "{\"index\":0}");
     var first = Json.from_string (inspected.result).get_object ().get_array_member ("shapes").get_object_element (0);
     var box = first.get_array_member ("box");
@@ -936,17 +977,17 @@ private async void stage_slide_links (Lectern.Application app) {
     yield window.canvas.pointer_at ("down", cx, cy);
     yield window.canvas.pointer_at ("up", cx, cy);
     var linked = yield window.engine.execute ("insert.hyperlink", "{\"slide\":1}");
-    assert (linked.ok);
+    assert_true (linked.ok);
     window.activate_action ("present", null);
     for (int i = 0; i < 50 && (window.show == null || !window.show.ready); i++) {
         yield settle (100);
     }
-    assert (window.show.current == 0);
+    assert_cmpint (window.show.current, CompareOperator.EQ, 0);
     window.show.click_slide.begin (cx, cy);
     for (int i = 0; i < 50 && window.show.current != 1; i++) {
         yield settle (100);
     }
-    assert (window.show.current == 1);
+    assert_cmpint (window.show.current, CompareOperator.EQ, 1);
     window.show.close ();
     yield settle (500);
     window.activate_action ("undo", null);
@@ -960,8 +1001,8 @@ private async void stage_link_dialog (Lectern.Application app) {
     var spot2 = yield find_shape_point (window);
     yield window.canvas.pointer_at ("down", spot2.x, spot2.y);
     yield window.canvas.pointer_at ("up", spot2.x, spot2.y);
-    assert (yield window.set_link ("https://example.org", 0));
-    assert (yield window.remove_link ());
+    assert_true (yield window.set_link ("https://example.org", 0));
+    assert_true (yield window.remove_link ());
     window.activate_action ("undo", null);
     yield settle (300);
     window.activate_action ("undo", null);
@@ -973,10 +1014,10 @@ private async void stage_link_dialog (Lectern.Application app) {
 private async void stage_spelling (Lectern.Application app) {
     var window = yield open_deck (app);
     var added_box = yield window.engine.execute ("insert.textBox", "{\"text\":\"This is teh answer\"}");
-    assert (added_box.ok);
-    assert (yield window.check_spelling ());
-    assert (window.spelling_dialog != null);
-    assert (window.spelling_dialog.remaining > 0);
+    assert_true (added_box.ok);
+    assert_true (yield window.check_spelling ());
+    assert_nonnull (window.spelling_dialog);
+    assert_cmpint (window.spelling_dialog.remaining, CompareOperator.GT, 0);
     window.spelling_dialog.response (Gtk.ResponseType.NO);
     window.spelling_dialog.response (Gtk.ResponseType.CLOSE);
     yield settle (300);
@@ -988,9 +1029,9 @@ private async void stage_spelling (Lectern.Application app) {
 
 private async void stage_thesaurus (Lectern.Application app) {
     var window = yield open_deck (app);
-    assert (yield window.look_up ("happy"));
-    assert (window.thesaurus_dialog != null);
-    assert (window.thesaurus_dialog.synonym_count > 0);
+    assert_true (yield window.look_up ("happy"));
+    assert_nonnull (window.thesaurus_dialog);
+    assert_cmpint (window.thesaurus_dialog.synonym_count, CompareOperator.GT, 0);
     window.thesaurus_dialog.response (Gtk.ResponseType.CLOSE);
     yield settle (300);
     window.force_close ();
@@ -1006,20 +1047,21 @@ private async void stage_charts (Lectern.Application app) {
     }
     window.activate_action ("insert", new Variant.string ("chart:column"));
     yield settle (800);
-    assert (yield window.edit_chart_data ());
-    assert (window.chart_dialog != null);
+    assert_true (yield window.edit_chart_data ());
+    assert_nonnull (window.chart_dialog);
     var json = window.chart_dialog.to_params ();
-    assert (json.contains ("\"series\""));
+    assert_true (json.contains ("\"series\""));
     var rows_before = window.chart_dialog.row_count;
     var series_before = window.chart_dialog.series_count;
-    assert (rows_before > 1 && series_before > 1);
+    assert_cmpint (rows_before, CompareOperator.GT, 1);
+    assert_cmpint (series_before, CompareOperator.GT, 1);
     window.chart_dialog.remove_row (0);
     window.chart_dialog.remove_series (0);
-    assert (window.chart_dialog.row_count == rows_before - 1);
-    assert (window.chart_dialog.series_count == series_before - 1);
+    assert_cmpint (window.chart_dialog.row_count, CompareOperator.EQ, rows_before - 1);
+    assert_cmpint (window.chart_dialog.series_count, CompareOperator.EQ, series_before - 1);
     var shrunk = Json.from_string (window.chart_dialog.to_params ()).get_object ();
-    assert (shrunk.get_array_member ("categories").get_length () == rows_before - 1);
-    assert (shrunk.get_array_member ("series").get_length () == series_before - 1);
+    assert_cmpuint (shrunk.get_array_member ("categories").get_length (), CompareOperator.EQ, rows_before - 1);
+    assert_cmpuint (shrunk.get_array_member ("series").get_length (), CompareOperator.EQ, series_before - 1);
     window.chart_dialog.response (Gtk.ResponseType.CANCEL);
     yield settle (300);
     var inspected_chart = yield window.engine.execute ("slide.inspect", "{}");
@@ -1030,18 +1072,18 @@ private async void stage_charts (Lectern.Application app) {
             chart_id = chart_shape.get_object_element (i).get_int_member ("id");
         }
     }
-    assert (chart_id >= 0);
-    assert (yield window.apply_chart_data (chart_id,
+    assert_cmpint64 (chart_id, CompareOperator.GE, 0);
+    assert_true (yield window.apply_chart_data (chart_id,
         "{\"categories\":[\"A\",\"B\"],\"series\":[{\"name\":\"S1\",\"values\":[1.5,2.5]}]}",
         "{\"type\":\"line\"}", "{\"title\":\"Sales\",\"legend\":\"t\",\"dataLabels\":true}"));
     var chart_after = yield window.engine.execute ("slide.inspect", "{}");
-    assert (chart_after.result.contains ("\"S1\""));
-    assert (chart_after.result.contains ("Sales"));
+    assert_true (chart_after.result.contains ("\"S1\""));
+    assert_true (chart_after.result.contains ("Sales"));
     window.activate_action ("delete-slide", null);
     for (int i = 0; i < 50 && window.slide_count != slides_before_chart; i++) {
         yield settle (100);
     }
-    assert (window.slide_count == slides_before_chart);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, slides_before_chart);
     window.force_close ();
     yield settle (300);
 }
@@ -1049,15 +1091,19 @@ private async void stage_charts (Lectern.Application app) {
 private async void stage_diagrams_and_decorative_text (Lectern.Application app) {
     var window = yield open_deck (app);
     var shapes_now = (yield window.engine.execute ("slide.inspect", "{}")).result.length;
-    assert (yield window.insert_diagram ("process", { "One", "Two", "Three" }));
+    assert_true (yield window.insert_diagram ("process", { "One", "Two", "Three" }));
     var outline = yield window.diagram_outline ();
-    assert (outline != null && outline.length == 3 && outline[1] == "Two");
-    assert (yield window.apply_diagram ({ "One", "\tSub", "Four", "Five" }, "cycle", "intense", "accent2"));
+    assert_nonnull (outline);
+    assert_cmpint (outline.length, CompareOperator.EQ, 3);
+    assert_cmpstr (outline[1], CompareOperator.EQ, "Two");
+    assert_true (yield window.apply_diagram ({ "One", "\tSub", "Four", "Five" }, "cycle", "intense", "accent2"));
     outline = yield window.diagram_outline ();
-    assert (outline != null && outline.length == 4 && outline[1] == "\tSub");
-    assert (yield window.insert_decorative_text ("Hello", 2));
+    assert_nonnull (outline);
+    assert_cmpint (outline.length, CompareOperator.EQ, 4);
+    assert_cmpstr (outline[1], CompareOperator.EQ, "\tSub");
+    assert_true (yield window.insert_decorative_text ("Hello", 2));
     var shapes_later = (yield window.engine.execute ("slide.inspect", "{}")).result.length;
-    assert (shapes_later > shapes_now);
+    assert_cmpint (shapes_later, CompareOperator.GT, shapes_now);
     for (int i = 0; i < 6; i++) {
         window.activate_action ("undo", null);
         yield settle (300);
@@ -1068,13 +1114,13 @@ private async void stage_diagrams_and_decorative_text (Lectern.Application app) 
 
 private async void stage_transition_gallery (Lectern.Application app) {
     var window = yield open_deck (app);
-    assert (yield window.transition_popover.choose ("push", 0));
+    assert_true (yield window.transition_popover.choose ("push", 0));
     yield settle (500);
-    assert (window.transition_popover.kind_count > 5);
+    assert_cmpint (window.transition_popover.kind_count, CompareOperator.GT, 5);
     var after_set = yield window.engine.execute ("slide.inspect", "{\"index\":0}");
-    assert (after_set.result.contains ("\"push\""));
-    assert (yield window.transition_popover.run ("transition.timing", "{\"duration\":800,\"index\":0}"));
-    assert (yield window.transition_popover.run ("transition.set", "{\"kind\":\"none\",\"index\":0}"));
+    assert_true (after_set.result.contains ("\"push\""));
+    assert_true (yield window.transition_popover.run ("transition.timing", "{\"duration\":800,\"index\":0}"));
+    assert_true (yield window.transition_popover.run ("transition.set", "{\"kind\":\"none\",\"index\":0}"));
     window.force_close ();
     yield settle (300);
 }
@@ -1084,15 +1130,15 @@ private async void stage_animation_pane (Lectern.Application app) {
     var spot4 = yield find_shape_point (window);
     yield window.canvas.pointer_at ("down", spot4.x, spot4.y);
     yield window.canvas.pointer_at ("up", spot4.x, spot4.y);
-    assert (yield window.animation_popover.add_selected ());
-    assert (window.animation_popover.count == 1);
-    assert (yield window.animation_popover.add_selected ());
-    assert (window.animation_popover.count == 2);
-    assert (yield window.animation_popover.run ("animation.move", "{\"index\":1,\"to\":0}"));
-    assert (yield window.animation_popover.run ("animation.remove", "{\"index\":0}"));
-    assert (window.animation_popover.count == 1);
-    assert (yield window.animation_popover.run ("animation.clear", "{\"index\":%d}".printf (window.animation_popover.slide_index)));
-    assert (window.animation_popover.count == 0);
+    assert_true (yield window.animation_popover.add_selected ());
+    assert_cmpint (window.animation_popover.count, CompareOperator.EQ, 1);
+    assert_true (yield window.animation_popover.add_selected ());
+    assert_cmpint (window.animation_popover.count, CompareOperator.EQ, 2);
+    assert_true (yield window.animation_popover.run ("animation.move", "{\"index\":1,\"to\":0}"));
+    assert_true (yield window.animation_popover.run ("animation.remove", "{\"index\":0}"));
+    assert_cmpint (window.animation_popover.count, CompareOperator.EQ, 1);
+    assert_true (yield window.animation_popover.run ("animation.clear", "{\"index\":%d}".printf (window.animation_popover.slide_index)));
+    assert_cmpint (window.animation_popover.count, CompareOperator.EQ, 0);
     window.force_close ();
     yield settle (300);
 }
@@ -1104,11 +1150,11 @@ private async void stage_shape_formatting (Lectern.Application app) {
     yield window.canvas.pointer_at ("up", spot3.x, spot3.y);
     var history_before = Json.from_string ((yield window.engine.execute ("document.inspect", "{}")).result).get_object ();
     var label_before = history_before.get_null_member ("undo") ? "" : history_before.get_string_member ("undo");
-    assert (yield window.shape_popover.run ("shape.fill", "{\"color\":\"#c0392b\"}"));
-    assert (yield window.shape_popover.run ("shape.line", "{\"width\":3}"));
-    assert (yield window.shape_popover.run ("arrange.bringToFront", "{}"));
-    assert (yield window.shape_popover.run ("arrange.align", "{\"edge\":\"left\"}"));
-    assert (yield window.shape_popover.run ("shape.sizePosition", "{\"x\":40,\"y\":40,\"w\":200,\"h\":100}"));
+    assert_true (yield window.shape_popover.run ("shape.fill", "{\"color\":\"#c0392b\"}"));
+    assert_true (yield window.shape_popover.run ("shape.line", "{\"width\":3}"));
+    assert_true (yield window.shape_popover.run ("arrange.bringToFront", "{}"));
+    assert_true (yield window.shape_popover.run ("arrange.align", "{\"edge\":\"left\"}"));
+    assert_true (yield window.shape_popover.run ("shape.sizePosition", "{\"x\":40,\"y\":40,\"w\":200,\"h\":100}"));
     // Undo back to where the stage started (some of the commands may not make a step of their own).
     for (int i = 0; i < 8; i++) {
         var now = Json.from_string ((yield window.engine.execute ("document.inspect", "{}")).result).get_object ();
@@ -1128,7 +1174,7 @@ private async void stage_preferences (Lectern.Application app) {
     window.activate_action ("preferences", null);
     yield settle (300);
     Lectern.Application.settings.set_boolean ("presenter-view", false);
-    assert (!Lectern.Application.settings.get_boolean ("presenter-view"));
+    assert_false (Lectern.Application.settings.get_boolean ("presenter-view"));
     Lectern.Application.settings.set_boolean ("presenter-view", true);
     foreach (var top in Gtk.Window.list_toplevels ()) {
         if (top is Granite.Dialog) {
@@ -1150,10 +1196,10 @@ private async void stage_media (Lectern.Application app) {
     uint8[] clip_bytes;
     FileUtils.get_data (Environment.get_variable ("LECTERN_CLIP") ?? "", out clip_bytes);
     var added = yield window.engine.execute ("insert.video", "{\"name\":\"clip.ogv\",\"data\":\"" + Base64.encode (clip_bytes) + "\"}");
-    assert (added.ok);
+    assert_true (added.ok);
     var video_id = Json.from_string (added.result).get_object ().get_int_member ("id");
     var media_effect = yield window.engine.execute ("animation.add", "{\"effect\":\"play\",\"class\":\"media\",\"start\":\"onClick\",\"ids\":[%s]}".printf (video_id.to_string ()));
-    assert (media_effect.ok);
+    assert_true (media_effect.ok);
     window.activate_action ("present-current", null);
     for (int i = 0; i < 50 && (window.show == null || !window.show.ready); i++) {
         yield settle (100);
@@ -1161,24 +1207,24 @@ private async void stage_media (Lectern.Application app) {
     for (int i = 0; i < 50 && window.show.clips.length == 0; i++) {
         yield settle (100);
     }
-    assert (window.show.clips.length == 1);
+    assert_cmpint (window.show.clips.length, CompareOperator.EQ, 1);
     var player = window.show.clips[0];
-    assert (player.info.video);
+    assert_true (player.info.video);
     // A Play effect on the clip starts it at the next click, not before.
-    assert (!player.playing);
+    assert_false (player.playing);
     window.show.next ();
     for (int i = 0; i < 40 && !player.playing; i++) {
         yield settle (100);
     }
-    assert (player.playing);
+    assert_true (player.playing);
     var frames = 0;
     player.redraw.connect (() => frames++);
     player.play ();
     for (int i = 0; i < 40 && frames < 3; i++) {
         yield settle (100);
     }
-    assert (player.paintable != null);
-    assert (frames >= 3);
+    assert_nonnull (player.paintable);
+    assert_cmpint (frames, CompareOperator.GE, 3);
     screenshot (window.show, "show-video");
     window.show.close ();
     yield settle (500);
@@ -1186,7 +1232,7 @@ private async void stage_media (Lectern.Application app) {
     for (int i = 0; i < 50 && window.slide_count != before_media; i++) {
         yield settle (100);
     }
-    assert (window.slide_count == before_media);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, before_media);
     window.force_close ();
     yield settle (300);
 }
@@ -1209,25 +1255,25 @@ private async void stage_ink (Lectern.Application app) {
     window.show.begin_stroke (300, 450);
     window.show.extend_stroke (800, 450);
     window.show.end_stroke ();
-    assert (window.show.stroke_count == 2);
+    assert_cmpuint (window.show.stroke_count, CompareOperator.EQ, 2);
     window.show.set_tool (Lectern.SlideShow.Tool.LASER);
     yield settle (300);
     screenshot (window.show, "show-ink");
     window.show.set_tool (Lectern.SlideShow.Tool.POINTER);
     window.show.next ();
     yield settle (900);
-    assert (window.show.stroke_count == 0);
+    assert_cmpuint (window.show.stroke_count, CompareOperator.EQ, 0);
     window.show.previous ();
     yield settle (900);
-    assert (window.show.stroke_count == 2);
+    assert_cmpuint (window.show.stroke_count, CompareOperator.EQ, 2);
     window.show.clear_ink ();
-    assert (window.show.stroke_count == 0);
+    assert_cmpuint (window.show.stroke_count, CompareOperator.EQ, 0);
     window.show.close ();
     yield settle (500);
 
     if (Environment.get_variable ("LECTERN_SCREENSHOT") != null) {
         // A frame from the middle of a slow push, to look at.
-        assert ((yield window.engine.execute ("transition.set", "{\"kind\":\"push\",\"option\":\"l\",\"duration\":4000,\"index\":1}")).ok);
+        assert_true ((yield window.engine.execute ("transition.set", "{\"kind\":\"push\",\"option\":\"l\",\"duration\":4000,\"index\":1}")).ok);
         window.activate_action ("present", null);
         for (int i = 0; i < 50 && (window.show == null || !window.show.ready); i++) {
             yield settle (100);
@@ -1242,7 +1288,7 @@ private async void stage_ink (Lectern.Application app) {
     for (int i = 0; i < 50 && window.slide_count != count; i++) {
         yield settle (100);
     }
-    assert (window.slide_count == count);
+    assert_cmpint (window.slide_count, CompareOperator.EQ, count);
     window.force_close ();
     yield settle (300);
 }
@@ -1258,7 +1304,7 @@ private async void stage_shortcuts_and_about (Lectern.Application app) {
         pump.iteration (false);
         Thread.usleep (20000);
     }
-    assert (Gtk.Window.list_toplevels ().length () > before);
+    assert_cmpuint (Gtk.Window.list_toplevels ().length (), CompareOperator.GT, before);
     foreach (var toplevel in Gtk.Window.list_toplevels ()) {
         if (toplevel is Gtk.AboutDialog) {
             ((Gtk.Window) toplevel).destroy ();
@@ -1290,7 +1336,7 @@ private void dress () {
 // Only with LECTERN_STORE_SHOTS=1 (and LECTERN_SCREENSHOT for where the pictures go).
 private async void store_shots (Lectern.Application app) {
     var builder = new Lectern.Engine.Session ();
-    assert ((yield builder.new_deck ()).ok);
+    assert_true ((yield builder.new_deck ()).ok);
     var title_color = "{\"color\":\"#ffffff\"}";
     string[] steps = {
         "slide.layout", "{\"layout\":\"blank\",\"index\":0}",
@@ -1317,7 +1363,7 @@ private async void store_shots (Lectern.Application app) {
     }
     var dir = DirUtils.make_tmp ("lectern-store-XXXXXX");
     var path = Path.build_filename (dir, "Garden Club Quarterly.deckcraft");
-    assert ((yield builder.execute ("file.saveAs", "{\"path\":\"%s\"}".printf (path))).ok);
+    assert_true ((yield builder.execute ("file.saveAs", "{\"path\":\"%s\"}".printf (path))).ok);
 
     Adw.StyleManager.get_default ().color_scheme = Adw.ColorScheme.FORCE_LIGHT;
     Gtk.Settings.get_default ().gtk_application_prefer_dark_theme = false;
@@ -1328,7 +1374,7 @@ private async void store_shots (Lectern.Application app) {
     for (int i = 0; i < 80 && !window.has_document; i++) {
         yield settle (100);
     }
-    assert (window.has_document);
+    assert_true (window.has_document);
     yield settle (1500);
     yield settle (500);
     window.select_slide (1);
