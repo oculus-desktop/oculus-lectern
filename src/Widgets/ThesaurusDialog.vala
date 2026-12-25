@@ -16,7 +16,7 @@ public class Lectern.ThesaurusDialog : Granite.Dialog {
         Object (title: _("Thesaurus"), modal: true, resizable: false);
         this.session = session;
         var locale = Intl.setlocale (LocaleCategory.MESSAGES, null);
-        thesaurus = new Thesaurus (locale != null && locale != "C" ? locale : "en_US");
+        thesaurus = new Thesaurus (locale ?? "en_US");
         default_width = 360;
         heading.add_css_class ("title-2");
         var scroller = new Gtk.ScrolledWindow () {

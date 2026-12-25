@@ -23,8 +23,6 @@ ui_smoke_env = environment({
     'LECTERN_FIXTURE': meson.project_source_root() / 'test' / 'fixtures' / 'deck.deckcraft',
     'LECTERN_CLIP': meson.project_source_root() / 'test' / 'fixtures' / 'clip.ogv',
     'GSETTINGS_SCHEMA_DIR': meson.project_build_root() / 'data',
-    # The thesaurus is chosen by the locale, and there is none for C.UTF-8
-    'LANG': 'en_US.UTF-8',
     # No portal to hand things to: a link nothing can open must fail here, not wait on a chooser
     'GDK_DEBUG': 'no-portals',
 })

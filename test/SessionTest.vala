@@ -58,11 +58,35 @@ async void run_checks (string fixture) {
     loop.quit ();
 }
 
+// A locale that names no language gets the English thesaurus
+void check_thesaurus_fallback () {
+    try {
+        var dir = DirUtils.make_tmp ("lectern-mythes-XXXXXX");
+        var dat = Path.build_filename (dir, "th_en_US_v2.dat");
+        var idx = Path.build_filename (dir, "th_en_US_v2.idx");
+        FileUtils.set_contents (dat, "UTF-8\nhappy|1\n(adj)|glad\n");
+        FileUtils.set_contents (idx, "UTF-8\n1\nhappy|6\n");
+        Environment.set_variable ("LECTERN_MYTHES_DIR", dir, true);
+        foreach (unowned var locale in new string[] { "C", "C.UTF-8", "POSIX" }) {
+            var thesaurus = new Lectern.Thesaurus (locale);
+            assert (thesaurus.source == dat);
+            assert (thesaurus.lookup ("happy").length == 1);
+        }
+        Environment.unset_variable ("LECTERN_MYTHES_DIR");
+        FileUtils.unlink (dat);
+        FileUtils.unlink (idx);
+        DirUtils.remove (dir);
+    } catch (FileError e) {
+        error ("%s", e.message);
+    }
+}
+
 int main (string[] args) {
     var fixture = Environment.get_variable ("LECTERN_FIXTURE");
     if (fixture == null) {
         return 77;
     }
+    check_thesaurus_fallback ();
     loop = new MainLoop ();
     run_checks.begin (fixture);
     loop.run ();

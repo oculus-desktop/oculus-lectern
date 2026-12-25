@@ -48,6 +48,10 @@ public class Lectern.Thesaurus : Object {
     private static string[] candidates (string dir, string locale) {
         string[] names = {};
         var clean = locale.split (".")[0].split ("@")[0];
+        // "C", "C.UTF-8" and "POSIX" name no language.
+        if (clean == "C" || clean == "POSIX") {
+            clean = "en_US";
+        }
         names += "th_%s_v2".printf (clean);
         var language = clean.split ("_")[0];
         names += "th_%s_v2".printf (language);
