@@ -4,24 +4,48 @@
  */
 
 // The async engine facade against the real engine: needs no display (textures are plain data).
-MainLoop loop;
+private delegate void Done ();
 
-async void run_checks (string fixture) {
+// Runs one asynchronous case to its end; the fixture cases skip without LECTERN_FIXTURE.
+private void run_case (owned CaseStart start) {
+    if (Environment.get_variable ("LECTERN_FIXTURE") == null) {
+        Test.skip ("LECTERN_FIXTURE is not set");
+        return;
+    }
+    var loop = new MainLoop ();
+    start (() => loop.quit ());
+    loop.run ();
+}
+
+private delegate void CaseStart (owned Done done);
+
+// A session with the fixture open; every case gets its own.
+private async Lectern.Engine.Session open_fixture (out int slides) {
     var session = new Lectern.Engine.Session ();
+    var opened = yield session.open (Environment.get_variable ("LECTERN_FIXTURE"));
+    assert (opened.ok);
+    slides = (int) opened.state.get_int_member ("slides");
+    return session;
+}
 
-    // A new deck is blank and 16:9; the first one a session makes is "Presentation1".
+// A new deck is blank and 16:9; the first one a session makes is "Presentation1".
+private async void check_new_deck () {
+    var session = new Lectern.Engine.Session ();
     var first = yield session.new_deck ();
     assert (first.ok && first.state.get_string_member ("title").has_suffix ("1"));
     var size = yield session.slide_size ();
     assert (size.width == 960 && size.height == 540);
+}
 
-    // Open a real file.
-    var opened = yield session.open (fixture);
+private async void check_open_and_render () {
+    var session = new Lectern.Engine.Session ();
+    var opened = yield session.open (Environment.get_variable ("LECTERN_FIXTURE"));
     assert (opened.ok);
     assert (opened.state != null && opened.state.get_boolean_member ("open"));
     var slides = (int) opened.state.get_int_member ("slides");
     assert (slides > 0);
     assert (!opened.state.get_boolean_member ("dirty"));
+    var size = yield session.slide_size ();
 
     // Render a slide at half scale: the texture is the right size and carries the revision.
     var rendered = yield session.render (0, 0.5);
@@ -32,6 +56,11 @@ async void run_checks (string fixture) {
     // A tile of a zoomed slide: just the requested pixels.
     var tile = yield session.render (0, 2.0, false, null, 100, 50, 256, 128);
     assert (tile != null && tile.texture.get_width () == 256 && tile.texture.get_height () == 128);
+}
+
+private async void check_commands () {
+    int slides;
+    var session = yield open_fixture (out slides);
 
     // A command changes the document and the state follows; undo restores it.
     var added = yield session.execute ("slide.new", "{\"layout\":\"titleOnly\",\"title\":\"Hello\"}");
@@ -40,7 +69,10 @@ async void run_checks (string fixture) {
     assert (added.state.get_boolean_member ("canUndo"));
     var undone = yield session.execute ("edit.undo");
     assert (undone.ok && undone.state.get_int_member ("slides") == slides);
+}
 
+private async void check_failures () {
+    var session = yield open_fixture (null);
     // Failures are reported, and the session carries on.
     var bad = yield session.execute ("no.such.command");
     assert (!bad.ok && bad.error != null);
@@ -50,12 +82,13 @@ async void run_checks (string fixture) {
     assert (after != null);
     var out_of_range = yield session.render (9999, 1.0);
     assert (out_of_range == null);
+}
 
-    // A new deck replaces the open one.
+// A new deck replaces the open one.
+private async void check_replace () {
+    var session = yield open_fixture (null);
     var fresh = yield session.new_deck ();
     assert (fresh.ok && fresh.state.get_int_member ("slides") >= 1);
-
-    loop.quit ();
 }
 
 // A locale that names no language gets the English thesaurus
@@ -82,13 +115,37 @@ void check_thesaurus_fallback () {
 }
 
 int main (string[] args) {
-    var fixture = Environment.get_variable ("LECTERN_FIXTURE");
-    if (fixture == null) {
-        return 77;
-    }
-    check_thesaurus_fallback ();
-    loop = new MainLoop ();
-    run_checks.begin (fixture);
-    loop.run ();
-    return 0;
+    Test.init (ref args);
+    Test.add_func ("/thesaurus/fallback", check_thesaurus_fallback);
+    Test.add_data_func ("/session/new-deck", () => run_case ((done) => {
+        check_new_deck.begin ((obj, res) => {
+            check_new_deck.end (res);
+            done ();
+        });
+    }));
+    Test.add_data_func ("/session/open-and-render", () => run_case ((done) => {
+        check_open_and_render.begin ((obj, res) => {
+            check_open_and_render.end (res);
+            done ();
+        });
+    }));
+    Test.add_data_func ("/session/commands-and-undo", () => run_case ((done) => {
+        check_commands.begin ((obj, res) => {
+            check_commands.end (res);
+            done ();
+        });
+    }));
+    Test.add_data_func ("/session/failures", () => run_case ((done) => {
+        check_failures.begin ((obj, res) => {
+            check_failures.end (res);
+            done ();
+        });
+    }));
+    Test.add_data_func ("/session/new-deck-replaces", () => run_case ((done) => {
+        check_replace.begin ((obj, res) => {
+            check_replace.end (res);
+            done ();
+        });
+    }));
+    return Test.run ();
 }

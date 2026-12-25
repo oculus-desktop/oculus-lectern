@@ -360,19 +360,29 @@ private async void ask (Lectern.Application app) {
     window.force_close ();
 }
 
-private async void drive (Lectern.Application app) {
-    app.hold ();
-    dress ();
-    yield ask (app);
-    if (Environment.get_variable ("LECTERN_ASK_ONLY") != null) {
-        app.release ();
-        return;
+// A window with the fixture deck open, as most stages start.
+private async Lectern.MainWindow open_deck (Lectern.Application app) {
+    var window = new Lectern.MainWindow (app);
+    window.present ();
+    window.open_file (File.new_for_path (Environment.get_variable ("LECTERN_FIXTURE")));
+    for (int i = 0; i < 50 && !window.has_document; i++) {
+        yield settle (100);
     }
-    if (Environment.get_variable ("LECTERN_STORE_SHOTS") != null) {
-        yield store_shots (app);
-        app.release ();
-        return;
+    assert (window.has_document);
+    yield settle (600);
+    return window;
+}
+
+private async void add_slide (Lectern.MainWindow window) {
+    var count = window.slide_count;
+    window.activate_action ("new-slide", null);
+    for (int i = 0; i < 50 && window.slide_count == count; i++) {
+        yield settle (100);
     }
+    assert (window.slide_count == count + 1);
+}
+
+private async void stage_open (Lectern.Application app) {
     var window = new Lectern.MainWindow (app);
     window.present ();
     assert (!window.has_document);
@@ -388,7 +398,12 @@ private async void drive (Lectern.Application app) {
     assert (slides > 0 && window.current_slide == 0);
     assert (!window.has_unsaved_changes ());
     screenshot (window, "deck");
+    window.force_close ();
+    yield settle (300);
+}
 
+private async void stage_find_and_notes (Lectern.Application app) {
+    var window = yield open_deck (app);
     // Find looks through the slides' text, case-insensitively, and says when there is none.
     assert ((yield window.find_text ("GOLDEN")) == "1 of 1");
     // The match is left selected for typing over; leave the text before going on.
@@ -402,7 +417,13 @@ private async void drive (Lectern.Application app) {
     window.activate_action ("undo", null);
     yield settle (500);
     assert (!window.has_unsaved_changes ());
+    window.force_close ();
+    yield settle (300);
+}
 
+private async void stage_step_through (Lectern.Application app) {
+    var window = yield open_deck (app);
+    var slides = window.slide_count;
     // Step through the slides with the actions the keys use.
     if (slides > 1) {
         window.activate_action ("next-slide", null);
@@ -413,7 +434,13 @@ private async void drive (Lectern.Application app) {
     window.activate_action ("zoom-in", null);
     yield settle (300);
     window.activate_action ("zoom-reset", null);
+    window.force_close ();
+    yield settle (300);
+}
 
+private async void stage_save_and_export (Lectern.Application app) {
+    var window = yield open_deck (app);
+    var slides = window.slide_count;
     // Save a copy as .pptx and open it in a second window.
     var folder = DirUtils.make_tmp ("lectern-smoke-XXXXXX");
     var copy = Path.build_filename (folder, "copy.pptx");
@@ -440,6 +467,17 @@ private async void drive (Lectern.Application app) {
     FileUtils.get_data (pdf, out header);
     assert (header.length > 1000 && header[0] == '%' && header[1] == 'P' && header[2] == 'D' && header[3] == 'F');
 
+    second.force_close ();
+    FileUtils.unlink (copy);
+    FileUtils.unlink (reopened);
+    FileUtils.unlink (pdf);
+    DirUtils.remove (folder);
+    window.force_close ();
+    yield settle (300);
+}
+
+private async void stage_edit_and_format (Lectern.Application app) {
+    var window = yield open_deck (app);
     // Editing: a click on a shape selects it, dragging moves it, Undo puts it back.
     var info = yield window.engine.execute ("slide.inspect", "{\"index\":0}");
     assert (info.ok);
@@ -468,7 +506,12 @@ private async void drive (Lectern.Application app) {
     assert (fmt.result.contains ("\"bold\":true"));
     window.activate_action ("undo", null);
     yield settle (500);
+    window.force_close ();
+    yield settle (300);
+}
 
+private async void stage_slide_operations (Lectern.Application app) {
+    var window = yield open_deck (app);
     // Slide operations: new and duplicate add slides, delete removes one, and the sorter follows.
     var count = window.slide_count;
     window.activate_action ("new-slide", null);
@@ -493,7 +536,12 @@ private async void drive (Lectern.Application app) {
     window.activate_action ("delete-slide", null);
     yield settle (700);
     assert (window.slide_count == count);
+    window.force_close ();
+    yield settle (300);
+}
 
+private async void stage_insert (Lectern.Application app) {
+    var window = yield open_deck (app);
     // Insert puts an object on the slide: the revision moves and it is selected.
     var before_insert = window.generation;
     window.activate_action ("insert", new Variant.string ("ellipse"));
@@ -521,7 +569,13 @@ private async void drive (Lectern.Application app) {
     FileUtils.unlink (png);
     window.activate_action ("undo", null);
     yield settle (500);
+    window.force_close ();
+    yield settle (300);
+}
 
+private async void stage_slide_show (Lectern.Application app) {
+    var window = yield open_deck (app);
+    var count = window.slide_count;
     // The slide show opens full screen on the first slide, fades to the next and ends when closed.
     window.activate_action ("new-slide", null);
     for (int i = 0; i < 50 && window.slide_count == count; i++) {
@@ -567,7 +621,13 @@ private async void drive (Lectern.Application app) {
     window.show.close ();
     yield settle (500);
     assert (window.show == null && window.presenter == null);
+    window.force_close ();
+    yield settle (300);
+}
 
+private async void stage_presenter_view (Lectern.Application app) {
+    var window = yield open_deck (app);
+    yield add_slide (window);
     // Alt+F5: the show with the presenter view, on one screen too.
     window.activate_action ("present-presenter", null);
     for (int k = 0; k < 80 && window.presenter == null; k++) {
@@ -577,156 +637,175 @@ private async void drive (Lectern.Application app) {
     window.show.close ();
     yield settle (700);
     assert (window.show == null && window.presenter == null);
+    window.force_close ();
+    yield settle (300);
+}
 
-    // Transition effects: each draws mid-way frames without trouble, and the show lands on the next slide.
-    {
-        string[] kinds = { "split", "blinds", "checker", "dissolve", "flash", "shape", "clock", "randomBar", "doors", "comb" };
-        foreach (var kind in kinds) {
-            assert ((yield window.engine.execute ("slide.go", "{\"index\":1}")).ok);
-            assert ((yield window.engine.execute ("transition.set", "{\"kind\":\"%s\",\"duration\":400,\"index\":1}".printf (kind))).ok);
-            window.activate_action ("present", null);
-            for (int i = 0; i < 50 && (window.show == null || !window.show.ready); i++) {
-                yield settle (100);
-            }
-            window.show.next ();
-            yield settle (200);
-            if (kind == "checker" || kind == "clock") {
-                screenshot (window.show, "transition-" + kind);
-            }
-            yield settle (700);
-            assert (window.show.current == 1);
-            window.show.close ();
-            yield settle (300);
+private async void stage_transition_effects (Lectern.Application app) {
+    var window = yield open_deck (app);
+    yield add_slide (window);
+    string[] kinds = { "split", "blinds", "checker", "dissolve", "flash", "shape", "clock", "randomBar", "doors", "comb" };
+    foreach (var kind in kinds) {
+        assert ((yield window.engine.execute ("slide.go", "{\"index\":1}")).ok);
+        assert ((yield window.engine.execute ("transition.set", "{\"kind\":\"%s\",\"duration\":400,\"index\":1}".printf (kind))).ok);
+        window.activate_action ("present", null);
+        for (int i = 0; i < 50 && (window.show == null || !window.show.ready); i++) {
+            yield settle (100);
         }
-        assert ((yield window.engine.execute ("transition.set", "{\"kind\":\"none\",\"index\":1}")).ok);
-    }
-
-    // Dragging: a shape moves with the pointer, a corner handle resizes it, and a picture placeholder takes a picture.
-    {
-        var other = new Lectern.MainWindow (window.application);
-        other.present ();
-        other.on_new (null);
-        yield settle (1200);
-        assert ((yield other.engine.execute ("shape.insert", "{\"preset\":\"rect\",\"rect\":[100,100,200,100]}")).ok);
-        yield drag (other, 150, 150, 250, 190);
-        var box = yield first_box (other);
-        assert (Math.fabs (box[0] - 200) < 8 && Math.fabs (box[1] - 140) < 8);
-        yield drag (other, box[0] + box[2], box[1] + box[3], box[0] + box[2] + 60, box[1] + box[3] + 40);
-        var bigger = yield first_box (other);
-        assert (bigger[2] > box[2] + 40 && bigger[3] > box[3] + 20);
-
-        assert ((yield other.engine.execute ("slide.new", "{\"layout\":\"Picture with Caption\"}")).ok);
-        var slide = Json.from_string ((yield other.engine.execute ("slide.inspect", "{\"index\":1}")).result).get_object ();
-        double px = -1, py = -1;
-        var shapes = slide.get_array_member ("shapes");
-        for (int i = 0; i < shapes.get_length (); i++) {
-            var shape_box = shapes.get_object_element (i).get_array_member ("box");
-            var placeholder = shapes.get_object_element (i).get_string_member_with_default ("placeholder", "");
-            if (placeholder.down ().has_prefix ("pic")) {
-                px = shape_box.get_double_element (0) + shape_box.get_double_element (2) / 2;
-                py = shape_box.get_double_element (1) + shape_box.get_double_element (3) / 2;
-            }
+        window.show.next ();
+        yield settle (200);
+        if (kind == "checker" || kind == "clock") {
+            screenshot (window.show, "transition-" + kind);
         }
-        if (px < 0) {
-            printerr ("placeholders: %s\n", (yield other.engine.execute ("slide.inspect", "{\"index\":1}")).result);
-        }
-        assert (px >= 0);
-        yield other.canvas.pointer_at ("down", px, py);
-        yield other.canvas.pointer_at ("up", px, py);
-        var fill_png = Path.build_filename (Environment.get_tmp_dir (), "lectern-smoke-placeholder.png");
-        new Gdk.MemoryTexture (8, 8, Gdk.MemoryFormat.R8G8B8A8, new Bytes (new uint8[256]), 32).save_to_png (fill_png);
-        assert ((yield other.engine.execute ("insert.picture", "{\"path\":\"%s\"}".printf (fill_png))).ok);
-        var filled = Json.from_string ((yield other.engine.execute ("slide.inspect", "{\"index\":1}")).result).get_object ();
-        assert (filled.get_array_member ("shapes").get_length () == shapes.get_length ());
-        other.force_close ();
+        yield settle (700);
+        assert (window.show.current == 1);
+        window.show.close ();
         yield settle (300);
     }
+    assert ((yield window.engine.execute ("transition.set", "{\"kind\":\"none\",\"index\":1}")).ok);
+    window.force_close ();
+    yield settle (300);
+}
 
-    // Keyboard and clipboard: Ctrl+Tab leaves the slide, copy and paste duplicate a shape, and a slide moves.
-    {
-        var keys = new Lectern.MainWindow (window.application);
-        keys.present ();
-        keys.on_new (null);
-        yield settle (1200);
-        // A presentation that was only just created already has its layouts (the galleries were empty without them).
-        assert (keys.layout_names.strip () != "");
-        keys.canvas.grab_focus ();
-        keys.canvas.leave (false);
-        assert (keys.focus_widget != null && keys.focus_widget != keys.canvas);
-        assert ((yield keys.engine.execute ("shape.insert", "{\"preset\":\"rect\",\"rect\":[100,300,200,100]}")).ok);
-        var before = (yield count_shapes (keys));
-        keys.canvas.grab_focus ();
-        yield keys.canvas.copy (false);
-        yield settle (300);
-        yield keys.canvas.paste ();
-        assert ((yield count_shapes (keys)) == before + 1);
-        assert ((yield keys.engine.execute ("slide.new", "{\"layout\":\"Title Only\"}")).ok);
-        yield keys.move_slide (1, 0);
-        var first = Json.from_string ((yield keys.engine.execute ("slide.inspect", "{\"index\":0}")).result).get_object ();
-        assert (first.get_string_member_with_default ("layout", "") != "Title Slide");
-        // Selected text is highlighted: the state carries a quad for it.
-        assert ((yield keys.engine.execute ("insert.textBox", "{\"text\":\"Highlight me\",\"rect\":[100,100,400,80]}")).ok);
-        assert ((yield keys.engine.execute ("text.edit", "{}")).ok);
-        var selected = yield keys.engine.execute ("text.select", "{\"anchor\":[0,0],\"caret\":[0,9]}");
-        assert (selected.ok);
-        var overlay = selected.state.get_object_member ("overlay");
-        assert (overlay.get_array_member ("highlight").get_length () > 0);
-        keys.canvas.set_overlay (selected.state);
-        keys.canvas.refresh ();
-        yield settle (800);
-        screenshot (keys, "highlight");
-        keys.force_close ();
-        yield settle (300);
-    }
+private async void stage_dragging (Lectern.Application app) {
+    var window = yield open_deck (app);
+    var other = new Lectern.MainWindow (window.application);
+    other.present ();
+    other.on_new (null);
+    yield settle (1200);
+    assert ((yield other.engine.execute ("shape.insert", "{\"preset\":\"rect\",\"rect\":[100,100,200,100]}")).ok);
+    yield drag (other, 150, 150, 250, 190);
+    var box = yield first_box (other);
+    assert (Math.fabs (box[0] - 200) < 8 && Math.fabs (box[1] - 140) < 8);
+    yield drag (other, box[0] + box[2], box[1] + box[3], box[0] + box[2] + 60, box[1] + box[3] + 40);
+    var bigger = yield first_box (other);
+    assert (bigger[2] > box[2] + 40 && bigger[3] > box[3] + 20);
 
-    // The layout gallery lists every layout, with pictures.
-    {
-        window.layout_gallery.popup ();
-        yield settle (2500);
-        assert (window.gallery_count > 0);
-        assert (window.gallery_count == window.layout_names.strip ().split ("\n").length);
-        window.layout_gallery.popdown ();
-        window.activate_action ("change-layout", null);
-        yield settle (1500);
-        assert (window.change_gallery.visible);
-        window.change_gallery.popdown ();
-    }
-
-    // New: a window that already has a deck starts the new one in another window; templates are listed.
-    {
-        var windows_before = 0;
-        foreach (var top in Gtk.Window.list_toplevels ()) {
-            if (top is Lectern.MainWindow) {
-                windows_before++;
-            }
+    assert ((yield other.engine.execute ("slide.new", "{\"layout\":\"Picture with Caption\"}")).ok);
+    var slide = Json.from_string ((yield other.engine.execute ("slide.inspect", "{\"index\":1}")).result).get_object ();
+    double px = -1, py = -1;
+    var shapes = slide.get_array_member ("shapes");
+    for (int i = 0; i < shapes.get_length (); i++) {
+        var shape_box = shapes.get_object_element (i).get_array_member ("box");
+        var placeholder = shapes.get_object_element (i).get_string_member_with_default ("placeholder", "");
+        if (placeholder.down ().has_prefix ("pic")) {
+            px = shape_box.get_double_element (0) + shape_box.get_double_element (2) / 2;
+            py = shape_box.get_double_element (1) + shape_box.get_double_element (3) / 2;
         }
-        var listing = new Lectern.Engine.Session ();
-        var starters = yield listing.execute ("file.templates", "{}");
-        assert (starters.ok);
-        var first = Json.from_string (starters.result).get_object ().get_array_member ("templates").get_object_element (0).get_string_member ("name");
-        window.on_new (first);
-        yield settle (1500);
-        Lectern.MainWindow? created = null;
-        foreach (var top in Gtk.Window.list_toplevels ()) {
-            if (top is Lectern.MainWindow && top != window && top != second) {
-                created = (Lectern.MainWindow) top;
-            }
-        }
-        assert (created != null && created.has_document);
-        assert (created.slide_count > 0);
-        created.force_close ();
-        yield settle (300);
-        var windows_after = 0;
-        foreach (var top in Gtk.Window.list_toplevels ()) {
-            if (top is Lectern.MainWindow) {
-                windows_after++;
-            }
-        }
-        assert (windows_after == windows_before);
     }
+    if (px < 0) {
+        printerr ("placeholders: %s\n", (yield other.engine.execute ("slide.inspect", "{\"index\":1}")).result);
+    }
+    assert (px >= 0);
+    yield other.canvas.pointer_at ("down", px, py);
+    yield other.canvas.pointer_at ("up", px, py);
+    var fill_png = Path.build_filename (Environment.get_tmp_dir (), "lectern-smoke-placeholder.png");
+    new Gdk.MemoryTexture (8, 8, Gdk.MemoryFormat.R8G8B8A8, new Bytes (new uint8[256]), 32).save_to_png (fill_png);
+    assert ((yield other.engine.execute ("insert.picture", "{\"path\":\"%s\"}".printf (fill_png))).ok);
+    var filled = Json.from_string ((yield other.engine.execute ("slide.inspect", "{\"index\":1}")).result).get_object ();
+    assert (filled.get_array_member ("shapes").get_length () == shapes.get_length ());
+    other.force_close ();
+    yield settle (300);
+    window.force_close ();
+    yield settle (300);
+}
 
-    // Two monitors (only when the compositor has them): the show goes to the other screen and the presenter view opens here.
-    if (Gdk.Display.get_default ().get_monitors ().get_n_items () > 1) {
+private async void stage_keyboard_and_clipboard (Lectern.Application app) {
+    var window = yield open_deck (app);
+    var keys = new Lectern.MainWindow (window.application);
+    keys.present ();
+    keys.on_new (null);
+    yield settle (1200);
+    // A presentation that was only just created already has its layouts (the galleries were empty without them).
+    assert (keys.layout_names.strip () != "");
+    keys.canvas.grab_focus ();
+    keys.canvas.leave (false);
+    assert (keys.focus_widget != null && keys.focus_widget != keys.canvas);
+    assert ((yield keys.engine.execute ("shape.insert", "{\"preset\":\"rect\",\"rect\":[100,300,200,100]}")).ok);
+    var before = (yield count_shapes (keys));
+    keys.canvas.grab_focus ();
+    yield keys.canvas.copy (false);
+    yield settle (300);
+    yield keys.canvas.paste ();
+    assert ((yield count_shapes (keys)) == before + 1);
+    assert ((yield keys.engine.execute ("slide.new", "{\"layout\":\"Title Only\"}")).ok);
+    yield keys.move_slide (1, 0);
+    var first = Json.from_string ((yield keys.engine.execute ("slide.inspect", "{\"index\":0}")).result).get_object ();
+    assert (first.get_string_member_with_default ("layout", "") != "Title Slide");
+    // Selected text is highlighted: the state carries a quad for it.
+    assert ((yield keys.engine.execute ("insert.textBox", "{\"text\":\"Highlight me\",\"rect\":[100,100,400,80]}")).ok);
+    assert ((yield keys.engine.execute ("text.edit", "{}")).ok);
+    var selected = yield keys.engine.execute ("text.select", "{\"anchor\":[0,0],\"caret\":[0,9]}");
+    assert (selected.ok);
+    var overlay = selected.state.get_object_member ("overlay");
+    assert (overlay.get_array_member ("highlight").get_length () > 0);
+    keys.canvas.set_overlay (selected.state);
+    keys.canvas.refresh ();
+    yield settle (800);
+    screenshot (keys, "highlight");
+    keys.force_close ();
+    yield settle (300);
+    window.force_close ();
+    yield settle (300);
+}
+
+private async void stage_layout_gallery (Lectern.Application app) {
+    var window = yield open_deck (app);
+    window.layout_gallery.popup ();
+    yield settle (2500);
+    assert (window.gallery_count > 0);
+    assert (window.gallery_count == window.layout_names.strip ().split ("\n").length);
+    window.layout_gallery.popdown ();
+    window.activate_action ("change-layout", null);
+    yield settle (1500);
+    assert (window.change_gallery.visible);
+    window.change_gallery.popdown ();
+    window.force_close ();
+    yield settle (300);
+}
+
+private async void stage_new_from_template (Lectern.Application app) {
+    var window = yield open_deck (app);
+    var open_before = new GenericSet<Gtk.Widget> (direct_hash, direct_equal);
+    foreach (var top in Gtk.Window.list_toplevels ()) {
+        if (top is Lectern.MainWindow) {
+            open_before.add (top);
+        }
+    }
+    var windows_before = open_before.length;
+    var listing = new Lectern.Engine.Session ();
+    var starters = yield listing.execute ("file.templates", "{}");
+    assert (starters.ok);
+    var first = Json.from_string (starters.result).get_object ().get_array_member ("templates").get_object_element (0).get_string_member ("name");
+    window.on_new (first);
+    yield settle (1500);
+    Lectern.MainWindow? created = null;
+    foreach (var top in Gtk.Window.list_toplevels ()) {
+        if (top is Lectern.MainWindow && !open_before.contains (top)) {
+            created = (Lectern.MainWindow) top;
+        }
+    }
+    assert (created != null && created.has_document);
+    assert (created.slide_count > 0);
+    created.force_close ();
+    yield settle (300);
+    var windows_after = 0;
+    foreach (var top in Gtk.Window.list_toplevels ()) {
+        if (top is Lectern.MainWindow) {
+            windows_after++;
+        }
+    }
+    assert (windows_after == windows_before);
+    window.force_close ();
+    yield settle (300);
+}
+
+private async void stage_two_monitors (Lectern.Application app) {
+    var window = yield open_deck (app);
+    yield add_slide (window);
+    if (Gdk.Display.get_default ().get_monitors ().get_n_items () < 2) {
+        Test.skip ("needs two monitors");
+    } else {
         window.activate_action ("present", null);
         for (int i = 0; i < 80 && (window.show == null || !window.show.ready || window.presenter == null); i++) {
             yield settle (100);
@@ -742,8 +821,12 @@ private async void drive (Lectern.Application app) {
         yield settle (500);
         assert (window.show == null && window.presenter == null);
     }
+    window.force_close ();
+    yield settle (300);
+}
 
-    // Animations: a click plays a shape's entrance (the slide stays), the next click moves on.
+private async void stage_animations (Lectern.Application app) {
+    var window = yield open_deck (app);
     var slides_before = window.slide_count;
     window.activate_action ("new-slide", null);
     for (int i = 0; i < 50 && window.slide_count == slides_before; i++) {
@@ -776,306 +859,342 @@ private async void drive (Lectern.Application app) {
         yield settle (100);
     }
     assert (window.slide_count == slides_before);
+    window.force_close ();
+    yield settle (300);
+}
 
-    // Layouts: the menus know the master's layouts; a new slide with one grows the deck.
-    {
-        assert (window.layout_names != "");
-        var layout = window.layout_names.split ("\n")[0];
-        var count_before = window.slide_count;
-        window.activate_action ("new-slide-layout", new Variant.string (layout));
-        for (int i = 0; i < 50 && window.slide_count == count_before; i++) {
-            yield settle (100);
-        }
-        assert (window.slide_count == count_before + 1);
-        window.activate_action ("slide-layout", new Variant.string (layout));
-        yield settle (500);
-        window.activate_action ("delete-slide", null);
-        for (int i = 0; i < 50 && window.slide_count != count_before; i++) {
-            yield settle (100);
-        }
-        assert (window.slide_count == count_before);
+private async void stage_layouts (Lectern.Application app) {
+    var window = yield open_deck (app);
+    assert (window.layout_names != "");
+    var layout = window.layout_names.split ("\n")[0];
+    var count_before = window.slide_count;
+    window.activate_action ("new-slide-layout", new Variant.string (layout));
+    for (int i = 0; i < 50 && window.slide_count == count_before; i++) {
+        yield settle (100);
     }
-
-    // Design: the popover lists themes and variants, and a theme changes the deck.
-    {
-        yield window.design_popover.load ();
-        assert (window.design_popover.is_loaded ());
-        var gallery = yield window.engine.execute ("design.themes", "{}");
-        assert (gallery.ok);
-        var themes = Json.from_string (gallery.result).get_object ().get_array_member ("themes");
-        assert (themes.get_length () > 1);
-        var name = themes.get_object_element (1).get_string_member ("name");
-        var applied = yield window.engine.execute ("design.theme", "{\"name\":\"" + name + "\"}");
-        assert (applied.ok);
-        var variant = yield window.engine.execute ("design.variant", "{\"index\":1}");
-        assert (variant.ok);
-        yield window.design_popover.load ();
-        var bg = yield window.engine.execute ("design.background", "{\"color\":\"#d9e2f3\"}");
-        assert (bg.ok);
-        var resized = yield window.engine.execute ("design.slideSize", "{\"preset\":\"standard\",\"scale\":\"maximize\"}");
-        assert (resized.ok);
-        var restored = yield window.engine.execute ("design.slideSize", "{\"preset\":\"widescreen\",\"scale\":\"maximize\"}");
-        assert (restored.ok);
-        assert ((yield window.engine.execute ("design.background", "{\"reset\":true}")).ok);
+    assert (window.slide_count == count_before + 1);
+    window.activate_action ("slide-layout", new Variant.string (layout));
+    yield settle (500);
+    window.activate_action ("delete-slide", null);
+    for (int i = 0; i < 50 && window.slide_count != count_before; i++) {
+        yield settle (100);
     }
+    assert (window.slide_count == count_before);
+    window.force_close ();
+    yield settle (300);
+}
 
-    // Comments: add one, reply, resolve, delete.
-    {
-        yield window.comments_popover.refresh ();
-        var comments_before = window.comments_popover.count;
-        assert (yield window.comments_popover.add_comment_text ("Check this figure"));
-        assert (window.comments_popover.count == comments_before + 1);
-        assert ((yield window.engine.execute ("comment.reply", "{\"index\":%d,\"text\":\"Done\"}".printf (comments_before))).ok);
-        assert ((yield window.engine.execute ("comment.resolve", "{\"index\":%d,\"resolved\":true}".printf (comments_before))).ok);
-        assert ((yield window.engine.execute ("comment.delete", "{\"index\":%d}".printf (comments_before))).ok);
-        yield window.comments_popover.refresh ();
-        assert (window.comments_popover.count == comments_before);
+private async void stage_design (Lectern.Application app) {
+    var window = yield open_deck (app);
+    yield window.design_popover.load ();
+    assert (window.design_popover.is_loaded ());
+    var gallery = yield window.engine.execute ("design.themes", "{}");
+    assert (gallery.ok);
+    var themes = Json.from_string (gallery.result).get_object ().get_array_member ("themes");
+    assert (themes.get_length () > 1);
+    var name = themes.get_object_element (1).get_string_member ("name");
+    var applied = yield window.engine.execute ("design.theme", "{\"name\":\"" + name + "\"}");
+    assert (applied.ok);
+    var variant = yield window.engine.execute ("design.variant", "{\"index\":1}");
+    assert (variant.ok);
+    yield window.design_popover.load ();
+    var bg = yield window.engine.execute ("design.background", "{\"color\":\"#d9e2f3\"}");
+    assert (bg.ok);
+    var resized = yield window.engine.execute ("design.slideSize", "{\"preset\":\"standard\",\"scale\":\"maximize\"}");
+    assert (resized.ok);
+    var restored = yield window.engine.execute ("design.slideSize", "{\"preset\":\"widescreen\",\"scale\":\"maximize\"}");
+    assert (restored.ok);
+    assert ((yield window.engine.execute ("design.background", "{\"reset\":true}")).ok);
+    window.force_close ();
+    yield settle (300);
+}
+
+private async void stage_comments (Lectern.Application app) {
+    var window = yield open_deck (app);
+    yield window.comments_popover.refresh ();
+    var comments_before = window.comments_popover.count;
+    assert (yield window.comments_popover.add_comment_text ("Check this figure"));
+    assert (window.comments_popover.count == comments_before + 1);
+    assert ((yield window.engine.execute ("comment.reply", "{\"index\":%d,\"text\":\"Done\"}".printf (comments_before))).ok);
+    assert ((yield window.engine.execute ("comment.resolve", "{\"index\":%d,\"resolved\":true}".printf (comments_before))).ok);
+    assert ((yield window.engine.execute ("comment.delete", "{\"index\":%d}".printf (comments_before))).ok);
+    yield window.comments_popover.refresh ();
+    assert (window.comments_popover.count == comments_before);
+    window.force_close ();
+    yield settle (300);
+}
+
+private async void stage_slide_links (Lectern.Application app) {
+    var window = yield open_deck (app);
+    yield add_slide (window);
+    assert ((yield window.engine.execute ("slide.go", "{\"index\":0}")).ok);
+    var inspected = yield window.engine.execute ("slide.inspect", "{\"index\":0}");
+    var first = Json.from_string (inspected.result).get_object ().get_array_member ("shapes").get_object_element (0);
+    var box = first.get_array_member ("box");
+    var cx = box.get_double_element (0) + box.get_double_element (2) / 2;
+    var cy = box.get_double_element (1) + box.get_double_element (3) / 2;
+    yield window.canvas.pointer_at ("down", cx, cy);
+    yield window.canvas.pointer_at ("up", cx, cy);
+    var linked = yield window.engine.execute ("insert.hyperlink", "{\"slide\":1}");
+    assert (linked.ok);
+    window.activate_action ("present", null);
+    for (int i = 0; i < 50 && (window.show == null || !window.show.ready); i++) {
+        yield settle (100);
     }
+    assert (window.show.current == 0);
+    window.show.click_slide.begin (cx, cy);
+    for (int i = 0; i < 50 && window.show.current != 1; i++) {
+        yield settle (100);
+    }
+    assert (window.show.current == 1);
+    window.show.close ();
+    yield settle (500);
+    window.activate_action ("undo", null);
+    yield settle (500);
+    window.force_close ();
+    yield settle (300);
+}
 
-    // Links: a shape with a slide link jumps there when clicked in the show; other clicks advance.
-    {
-        assert ((yield window.engine.execute ("slide.go", "{\"index\":0}")).ok);
-        var inspected = yield window.engine.execute ("slide.inspect", "{\"index\":0}");
-        var first = Json.from_string (inspected.result).get_object ().get_array_member ("shapes").get_object_element (0);
-        var box = first.get_array_member ("box");
-        var cx = box.get_double_element (0) + box.get_double_element (2) / 2;
-        var cy = box.get_double_element (1) + box.get_double_element (3) / 2;
-        yield window.canvas.pointer_at ("down", cx, cy);
-        yield window.canvas.pointer_at ("up", cx, cy);
-        var linked = yield window.engine.execute ("insert.hyperlink", "{\"slide\":1}");
-        assert (linked.ok);
-        window.activate_action ("present", null);
-        for (int i = 0; i < 50 && (window.show == null || !window.show.ready); i++) {
-            yield settle (100);
+private async void stage_link_dialog (Lectern.Application app) {
+    var window = yield open_deck (app);
+    var spot2 = yield find_shape_point (window);
+    yield window.canvas.pointer_at ("down", spot2.x, spot2.y);
+    yield window.canvas.pointer_at ("up", spot2.x, spot2.y);
+    assert (yield window.set_link ("https://example.org", 0));
+    assert (yield window.remove_link ());
+    window.activate_action ("undo", null);
+    yield settle (300);
+    window.activate_action ("undo", null);
+    yield settle (500);
+    window.force_close ();
+    yield settle (300);
+}
+
+private async void stage_spelling (Lectern.Application app) {
+    var window = yield open_deck (app);
+    var added_box = yield window.engine.execute ("insert.textBox", "{\"text\":\"This is teh answer\"}");
+    assert (added_box.ok);
+    assert (yield window.check_spelling ());
+    assert (window.spelling_dialog != null);
+    assert (window.spelling_dialog.remaining > 0);
+    window.spelling_dialog.response (Gtk.ResponseType.NO);
+    window.spelling_dialog.response (Gtk.ResponseType.CLOSE);
+    yield settle (300);
+    window.activate_action ("undo", null);
+    yield settle (500);
+    window.force_close ();
+    yield settle (300);
+}
+
+private async void stage_thesaurus (Lectern.Application app) {
+    var window = yield open_deck (app);
+    assert (yield window.look_up ("happy"));
+    assert (window.thesaurus_dialog != null);
+    assert (window.thesaurus_dialog.synonym_count > 0);
+    window.thesaurus_dialog.response (Gtk.ResponseType.CLOSE);
+    yield settle (300);
+    window.force_close ();
+    yield settle (300);
+}
+
+private async void stage_charts (Lectern.Application app) {
+    var window = yield open_deck (app);
+    var slides_before_chart = window.slide_count;
+    window.activate_action ("new-slide", null);
+    for (int i = 0; i < 50 && window.slide_count == slides_before_chart; i++) {
+        yield settle (100);
+    }
+    window.activate_action ("insert", new Variant.string ("chart:column"));
+    yield settle (800);
+    assert (yield window.edit_chart_data ());
+    assert (window.chart_dialog != null);
+    var json = window.chart_dialog.to_params ();
+    assert (json.contains ("\"series\""));
+    var rows_before = window.chart_dialog.row_count;
+    var series_before = window.chart_dialog.series_count;
+    assert (rows_before > 1 && series_before > 1);
+    window.chart_dialog.remove_row (0);
+    window.chart_dialog.remove_series (0);
+    assert (window.chart_dialog.row_count == rows_before - 1);
+    assert (window.chart_dialog.series_count == series_before - 1);
+    var shrunk = Json.from_string (window.chart_dialog.to_params ()).get_object ();
+    assert (shrunk.get_array_member ("categories").get_length () == rows_before - 1);
+    assert (shrunk.get_array_member ("series").get_length () == series_before - 1);
+    window.chart_dialog.response (Gtk.ResponseType.CANCEL);
+    yield settle (300);
+    var inspected_chart = yield window.engine.execute ("slide.inspect", "{}");
+    var chart_shape = Json.from_string (inspected_chart.result).get_object ().get_array_member ("shapes");
+    int64 chart_id = -1;
+    for (int i = 0; i < chart_shape.get_length (); i++) {
+        if (chart_shape.get_object_element (i).has_member ("chart")) {
+            chart_id = chart_shape.get_object_element (i).get_int_member ("id");
         }
-        assert (window.show.current == 0);
-        window.show.click_slide.begin (cx, cy);
-        for (int i = 0; i < 50 && window.show.current != 1; i++) {
-            yield settle (100);
-        }
-        assert (window.show.current == 1);
-        window.show.close ();
-        yield settle (500);
+    }
+    assert (chart_id >= 0);
+    assert (yield window.apply_chart_data (chart_id,
+        "{\"categories\":[\"A\",\"B\"],\"series\":[{\"name\":\"S1\",\"values\":[1.5,2.5]}]}",
+        "{\"type\":\"line\"}", "{\"title\":\"Sales\",\"legend\":\"t\",\"dataLabels\":true}"));
+    var chart_after = yield window.engine.execute ("slide.inspect", "{}");
+    assert (chart_after.result.contains ("\"S1\""));
+    assert (chart_after.result.contains ("Sales"));
+    window.activate_action ("delete-slide", null);
+    for (int i = 0; i < 50 && window.slide_count != slides_before_chart; i++) {
+        yield settle (100);
+    }
+    assert (window.slide_count == slides_before_chart);
+    window.force_close ();
+    yield settle (300);
+}
+
+private async void stage_diagrams_and_decorative_text (Lectern.Application app) {
+    var window = yield open_deck (app);
+    var shapes_now = (yield window.engine.execute ("slide.inspect", "{}")).result.length;
+    assert (yield window.insert_diagram ("process", { "One", "Two", "Three" }));
+    var outline = yield window.diagram_outline ();
+    assert (outline != null && outline.length == 3 && outline[1] == "Two");
+    assert (yield window.apply_diagram ({ "One", "\tSub", "Four", "Five" }, "cycle", "intense", "accent2"));
+    outline = yield window.diagram_outline ();
+    assert (outline != null && outline.length == 4 && outline[1] == "\tSub");
+    assert (yield window.insert_decorative_text ("Hello", 2));
+    var shapes_later = (yield window.engine.execute ("slide.inspect", "{}")).result.length;
+    assert (shapes_later > shapes_now);
+    for (int i = 0; i < 6; i++) {
         window.activate_action ("undo", null);
-        yield settle (500);
+        yield settle (300);
     }
+    window.force_close ();
+    yield settle (300);
+}
 
-    // Link dialog: with a shape selected the link is set, and Undo removes it.
-    {
-        var spot2 = yield find_shape_point (window);
-        yield window.canvas.pointer_at ("down", spot2.x, spot2.y);
-        yield window.canvas.pointer_at ("up", spot2.x, spot2.y);
-        assert (yield window.set_link ("https://example.org", 0));
-        assert (yield window.remove_link ());
+private async void stage_transition_gallery (Lectern.Application app) {
+    var window = yield open_deck (app);
+    assert (yield window.transition_popover.choose ("push", 0));
+    yield settle (500);
+    assert (window.transition_popover.kind_count > 5);
+    var after_set = yield window.engine.execute ("slide.inspect", "{\"index\":0}");
+    assert (after_set.result.contains ("\"push\""));
+    assert (yield window.transition_popover.run ("transition.timing", "{\"duration\":800,\"index\":0}"));
+    assert (yield window.transition_popover.run ("transition.set", "{\"kind\":\"none\",\"index\":0}"));
+    window.force_close ();
+    yield settle (300);
+}
+
+private async void stage_animation_pane (Lectern.Application app) {
+    var window = yield open_deck (app);
+    var spot4 = yield find_shape_point (window);
+    yield window.canvas.pointer_at ("down", spot4.x, spot4.y);
+    yield window.canvas.pointer_at ("up", spot4.x, spot4.y);
+    assert (yield window.animation_popover.add_selected ());
+    assert (window.animation_popover.count == 1);
+    assert (yield window.animation_popover.add_selected ());
+    assert (window.animation_popover.count == 2);
+    assert (yield window.animation_popover.run ("animation.move", "{\"index\":1,\"to\":0}"));
+    assert (yield window.animation_popover.run ("animation.remove", "{\"index\":0}"));
+    assert (window.animation_popover.count == 1);
+    assert (yield window.animation_popover.run ("animation.clear", "{\"index\":%d}".printf (window.animation_popover.slide_index)));
+    assert (window.animation_popover.count == 0);
+    window.force_close ();
+    yield settle (300);
+}
+
+private async void stage_shape_formatting (Lectern.Application app) {
+    var window = yield open_deck (app);
+    var spot3 = yield find_shape_point (window);
+    yield window.canvas.pointer_at ("down", spot3.x, spot3.y);
+    yield window.canvas.pointer_at ("up", spot3.x, spot3.y);
+    var history_before = Json.from_string ((yield window.engine.execute ("document.inspect", "{}")).result).get_object ();
+    var label_before = history_before.get_null_member ("undo") ? "" : history_before.get_string_member ("undo");
+    assert (yield window.shape_popover.run ("shape.fill", "{\"color\":\"#c0392b\"}"));
+    assert (yield window.shape_popover.run ("shape.line", "{\"width\":3}"));
+    assert (yield window.shape_popover.run ("arrange.bringToFront", "{}"));
+    assert (yield window.shape_popover.run ("arrange.align", "{\"edge\":\"left\"}"));
+    assert (yield window.shape_popover.run ("shape.sizePosition", "{\"x\":40,\"y\":40,\"w\":200,\"h\":100}"));
+    // Undo back to where the stage started (some of the commands may not make a step of their own).
+    for (int i = 0; i < 8; i++) {
+        var now = Json.from_string ((yield window.engine.execute ("document.inspect", "{}")).result).get_object ();
+        var label_now = now.get_null_member ("undo") ? "" : now.get_string_member ("undo");
+        if (label_now == label_before) {
+            break;
+        }
         window.activate_action ("undo", null);
-        yield settle (300);
-        window.activate_action ("undo", null);
-        yield settle (500);
+        yield settle (250);
     }
+    window.force_close ();
+    yield settle (300);
+}
 
-    // Spelling: a misspelled word is found, offered a fix and corrected.
-    {
-        var added_box = yield window.engine.execute ("insert.textBox", "{\"text\":\"This is teh answer\"}");
-        assert (added_box.ok);
-        assert (yield window.check_spelling ());
-        assert (window.spelling_dialog != null);
-        assert (window.spelling_dialog.remaining > 0);
-        window.spelling_dialog.response (Gtk.ResponseType.NO);
-        window.spelling_dialog.response (Gtk.ResponseType.CLOSE);
-        yield settle (300);
-        window.activate_action ("undo", null);
-        yield settle (500);
-    }
-
-    // Thesaurus: a word with entries lists its synonyms.
-    {
-        assert (yield window.look_up ("happy"));
-        assert (window.thesaurus_dialog != null);
-        assert (window.thesaurus_dialog.synonym_count > 0);
-        window.thesaurus_dialog.response (Gtk.ResponseType.CLOSE);
-        yield settle (300);
-    }
-
-    // Charts: insert one from the menu action, edit its data through the dialog's parameters.
-    {
-        var slides_before_chart = window.slide_count;
-        window.activate_action ("new-slide", null);
-        for (int i = 0; i < 50 && window.slide_count == slides_before_chart; i++) {
-            yield settle (100);
-        }
-        window.activate_action ("insert", new Variant.string ("chart:column"));
-        yield settle (800);
-        assert (yield window.edit_chart_data ());
-        assert (window.chart_dialog != null);
-        var json = window.chart_dialog.to_params ();
-        assert (json.contains ("\"series\""));
-        var rows_before = window.chart_dialog.row_count;
-        var series_before = window.chart_dialog.series_count;
-        assert (rows_before > 1 && series_before > 1);
-        window.chart_dialog.remove_row (0);
-        window.chart_dialog.remove_series (0);
-        assert (window.chart_dialog.row_count == rows_before - 1);
-        assert (window.chart_dialog.series_count == series_before - 1);
-        var shrunk = Json.from_string (window.chart_dialog.to_params ()).get_object ();
-        assert (shrunk.get_array_member ("categories").get_length () == rows_before - 1);
-        assert (shrunk.get_array_member ("series").get_length () == series_before - 1);
-        window.chart_dialog.response (Gtk.ResponseType.CANCEL);
-        yield settle (300);
-        var inspected_chart = yield window.engine.execute ("slide.inspect", "{}");
-        var chart_shape = Json.from_string (inspected_chart.result).get_object ().get_array_member ("shapes");
-        int64 chart_id = -1;
-        for (int i = 0; i < chart_shape.get_length (); i++) {
-            if (chart_shape.get_object_element (i).has_member ("chart")) {
-                chart_id = chart_shape.get_object_element (i).get_int_member ("id");
-            }
-        }
-        assert (chart_id >= 0);
-        assert (yield window.apply_chart_data (chart_id,
-            "{\"categories\":[\"A\",\"B\"],\"series\":[{\"name\":\"S1\",\"values\":[1.5,2.5]}]}",
-            "{\"type\":\"line\"}", "{\"title\":\"Sales\",\"legend\":\"t\",\"dataLabels\":true}"));
-        var chart_after = yield window.engine.execute ("slide.inspect", "{}");
-        assert (chart_after.result.contains ("\"S1\""));
-        assert (chart_after.result.contains ("Sales"));
-        window.activate_action ("delete-slide", null);
-        for (int i = 0; i < 50 && window.slide_count != slides_before_chart; i++) {
-            yield settle (100);
-        }
-        assert (window.slide_count == slides_before_chart);
-    }
-
-    // Diagram and decorative text: both add shapes to the slide.
-    {
-        var shapes_now = (yield window.engine.execute ("slide.inspect", "{}")).result.length;
-        assert (yield window.insert_diagram ("process", { "One", "Two", "Three" }));
-        var outline = yield window.diagram_outline ();
-        assert (outline != null && outline.length == 3 && outline[1] == "Two");
-        assert (yield window.apply_diagram ({ "One", "\tSub", "Four", "Five" }, "cycle", "intense", "accent2"));
-        outline = yield window.diagram_outline ();
-        assert (outline != null && outline.length == 4 && outline[1] == "\tSub");
-        assert (yield window.insert_decorative_text ("Hello", 2));
-        var shapes_later = (yield window.engine.execute ("slide.inspect", "{}")).result.length;
-        assert (shapes_later > shapes_now);
-        for (int i = 0; i < 6; i++) {
-            window.activate_action ("undo", null);
-            yield settle (300);
+private async void stage_preferences (Lectern.Application app) {
+    var window = yield open_deck (app);
+    window.activate_action ("preferences", null);
+    yield settle (300);
+    Lectern.Application.settings.set_boolean ("presenter-view", false);
+    assert (!Lectern.Application.settings.get_boolean ("presenter-view"));
+    Lectern.Application.settings.set_boolean ("presenter-view", true);
+    foreach (var top in Gtk.Window.list_toplevels ()) {
+        if (top is Granite.Dialog) {
+            ((Gtk.Window) top).destroy ();
         }
     }
+    yield settle (200);
+    window.force_close ();
+    yield settle (300);
+}
 
-    // Transitions: the gallery lists effects, choosing one sets it on the slide, and it plays in the show.
-    {
-        assert (yield window.transition_popover.choose ("push", 0));
-        yield settle (500);
-        assert (window.transition_popover.kind_count > 5);
-        var after_set = yield window.engine.execute ("slide.inspect", "{\"index\":0}");
-        assert (after_set.result.contains ("\"push\""));
-        assert (yield window.transition_popover.run ("transition.timing", "{\"duration\":800,\"index\":0}"));
-        assert (yield window.transition_popover.run ("transition.set", "{\"kind\":\"none\",\"index\":0}"));
+private async void stage_media (Lectern.Application app) {
+    var window = yield open_deck (app);
+    var before_media = window.slide_count;
+    window.activate_action ("new-slide", null);
+    for (int i = 0; i < 50 && window.slide_count == before_media; i++) {
+        yield settle (100);
     }
-
-    // Animation pane: add an effect to the selected shape, reorder, remove.
-    {
-        var spot4 = yield find_shape_point (window);
-        yield window.canvas.pointer_at ("down", spot4.x, spot4.y);
-        yield window.canvas.pointer_at ("up", spot4.x, spot4.y);
-        assert (yield window.animation_popover.add_selected ());
-        assert (window.animation_popover.count == 1);
-        assert (yield window.animation_popover.add_selected ());
-        assert (window.animation_popover.count == 2);
-        assert (yield window.animation_popover.run ("animation.move", "{\"index\":1,\"to\":0}"));
-        assert (yield window.animation_popover.run ("animation.remove", "{\"index\":0}"));
-        assert (window.animation_popover.count == 1);
-        assert (yield window.animation_popover.run ("animation.clear", "{\"index\":%d}".printf (window.animation_popover.slide_index)));
-        assert (window.animation_popover.count == 0);
+    uint8[] clip_bytes;
+    FileUtils.get_data (Environment.get_variable ("LECTERN_CLIP") ?? "", out clip_bytes);
+    var added = yield window.engine.execute ("insert.video", "{\"name\":\"clip.ogv\",\"data\":\"" + Base64.encode (clip_bytes) + "\"}");
+    assert (added.ok);
+    var video_id = Json.from_string (added.result).get_object ().get_int_member ("id");
+    var media_effect = yield window.engine.execute ("animation.add", "{\"effect\":\"play\",\"class\":\"media\",\"start\":\"onClick\",\"ids\":[%s]}".printf (video_id.to_string ()));
+    assert (media_effect.ok);
+    window.activate_action ("present-current", null);
+    for (int i = 0; i < 50 && (window.show == null || !window.show.ready); i++) {
+        yield settle (100);
     }
-
-    // Shape formatting: with a shape selected, fill, outline, order and position take effect.
-    {
-        var spot3 = yield find_shape_point (window);
-        yield window.canvas.pointer_at ("down", spot3.x, spot3.y);
-        yield window.canvas.pointer_at ("up", spot3.x, spot3.y);
-        var history_before = Json.from_string ((yield window.engine.execute ("document.inspect", "{}")).result).get_object ();
-        var label_before = history_before.get_null_member ("undo") ? "" : history_before.get_string_member ("undo");
-        assert (yield window.shape_popover.run ("shape.fill", "{\"color\":\"#c0392b\"}"));
-        assert (yield window.shape_popover.run ("shape.line", "{\"width\":3}"));
-        assert (yield window.shape_popover.run ("arrange.bringToFront", "{}"));
-        assert (yield window.shape_popover.run ("arrange.align", "{\"edge\":\"left\"}"));
-        assert (yield window.shape_popover.run ("shape.sizePosition", "{\"x\":40,\"y\":40,\"w\":200,\"h\":100}"));
-        // Undo back to where the stage started (some of the commands may not make a step of their own).
-        for (int i = 0; i < 8; i++) {
-            var now = Json.from_string ((yield window.engine.execute ("document.inspect", "{}")).result).get_object ();
-            var label_now = now.get_null_member ("undo") ? "" : now.get_string_member ("undo");
-            if (label_now == label_before) {
-                break;
-            }
-            window.activate_action ("undo", null);
-            yield settle (250);
-        }
+    for (int i = 0; i < 50 && window.show.clips.length == 0; i++) {
+        yield settle (100);
     }
-
-    // Preferences: the dialog opens and the settings round-trip.
-    {
-        window.activate_action ("preferences", null);
-        yield settle (300);
-        Lectern.Application.settings.set_boolean ("presenter-view", false);
-        assert (!Lectern.Application.settings.get_boolean ("presenter-view"));
-        Lectern.Application.settings.set_boolean ("presenter-view", true);
-        foreach (var top in Gtk.Window.list_toplevels ()) {
-            if (top is Granite.Dialog) {
-                ((Gtk.Window) top).destroy ();
-            }
-        }
-        yield settle (200);
+    assert (window.show.clips.length == 1);
+    var player = window.show.clips[0];
+    assert (player.info.video);
+    // A Play effect on the clip starts it at the next click, not before.
+    assert (!player.playing);
+    window.show.next ();
+    for (int i = 0; i < 40 && !player.playing; i++) {
+        yield settle (100);
     }
-
-    // Media: a video on a slide loads into the show and plays through GStreamer.
-    {
-        var before_media = window.slide_count;
-        window.activate_action ("new-slide", null);
-        for (int i = 0; i < 50 && window.slide_count == before_media; i++) {
-            yield settle (100);
-        }
-        uint8[] clip_bytes;
-        FileUtils.get_data (Environment.get_variable ("LECTERN_CLIP") ?? "", out clip_bytes);
-        var added = yield window.engine.execute ("insert.video", "{\"name\":\"clip.ogv\",\"data\":\"" + Base64.encode (clip_bytes) + "\"}");
-        assert (added.ok);
-        var video_id = Json.from_string (added.result).get_object ().get_int_member ("id");
-        var media_effect = yield window.engine.execute ("animation.add", "{\"effect\":\"play\",\"class\":\"media\",\"start\":\"onClick\",\"ids\":[%s]}".printf (video_id.to_string ()));
-        assert (media_effect.ok);
-        window.activate_action ("present-current", null);
-        for (int i = 0; i < 50 && (window.show == null || !window.show.ready); i++) {
-            yield settle (100);
-        }
-        for (int i = 0; i < 50 && window.show.clips.length == 0; i++) {
-            yield settle (100);
-        }
-        assert (window.show.clips.length == 1);
-        var player = window.show.clips[0];
-        assert (player.info.video);
-        // A Play effect on the clip starts it at the next click, not before.
-        assert (!player.playing);
-        window.show.next ();
-        for (int i = 0; i < 40 && !player.playing; i++) {
-            yield settle (100);
-        }
-        assert (player.playing);
-        var frames = 0;
-        player.redraw.connect (() => frames++);
-        player.play ();
-        for (int i = 0; i < 40 && frames < 3; i++) {
-            yield settle (100);
-        }
-        assert (player.paintable != null);
-        assert (frames >= 3);
-        screenshot (window.show, "show-video");
-        window.show.close ();
-        yield settle (500);
-        window.activate_action ("delete-slide", null);
-        for (int i = 0; i < 50 && window.slide_count != before_media; i++) {
-            yield settle (100);
-        }
-        assert (window.slide_count == before_media);
+    assert (player.playing);
+    var frames = 0;
+    player.redraw.connect (() => frames++);
+    player.play ();
+    for (int i = 0; i < 40 && frames < 3; i++) {
+        yield settle (100);
     }
+    assert (player.paintable != null);
+    assert (frames >= 3);
+    screenshot (window.show, "show-video");
+    window.show.close ();
+    yield settle (500);
+    window.activate_action ("delete-slide", null);
+    for (int i = 0; i < 50 && window.slide_count != before_media; i++) {
+        yield settle (100);
+    }
+    assert (window.slide_count == before_media);
+    window.force_close ();
+    yield settle (300);
+}
 
+private async void stage_ink (Lectern.Application app) {
+    var window = yield open_deck (app);
+    var count = window.slide_count;
+    yield add_slide (window);
     // Ink: a pen stroke stays on its slide, a highlighter adds another, and clearing wipes them.
     window.activate_action ("present", null);
     for (int i = 0; i < 50 && (window.show == null || !window.show.ready); i++) {
@@ -1124,7 +1243,12 @@ private async void drive (Lectern.Application app) {
         yield settle (100);
     }
     assert (window.slide_count == count);
+    window.force_close ();
+    yield settle (300);
+}
 
+private async void stage_shortcuts_and_about (Lectern.Application app) {
+    var window = yield open_deck (app);
     // The shortcuts panel and About dialog open without trouble.
     var before = Gtk.Window.list_toplevels ().length ();
     window.activate_action ("shortcuts", null);
@@ -1141,16 +1265,8 @@ private async void drive (Lectern.Application app) {
             break;
         }
     }
-
-    yield check_recovery (app);
-    yield check_chart_and_history (app);
-
-    second.force_close ();
     window.force_close ();
-    FileUtils.unlink (copy);
-    FileUtils.unlink (pdf);
-    DirUtils.remove (folder);
-    app.release ();
+    yield settle (300);
 }
 
 // Optional looks for the pictures: the host's elementary theme and icons, and the app's own icon.
@@ -1251,18 +1367,330 @@ private async void store_shots (Lectern.Application app) {
     DirUtils.remove (dir);
 }
 
+// LECTERN_STORE_SHOTS only makes the store pictures; LECTERN_ASK_ONLY only runs the Ask stage.
+private void add_stages (Lectern.Application app) {
+    if (Environment.get_variable ("LECTERN_STORE_SHOTS") != null && Environment.get_variable ("LECTERN_ASK_ONLY") == null) {
+        Test.add_data_func ("/ui/store-shots", () => {
+            var loop = new MainLoop ();
+            store_shots.begin (app, (obj, res) => {
+                store_shots.end (res);
+                loop.quit ();
+            });
+            loop.run ();
+        });
+        return;
+    }
+
+    Test.add_data_func ("/ui/ask", () => {
+        var loop = new MainLoop ();
+        ask.begin (app, (obj, res) => {
+            ask.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    if (Environment.get_variable ("LECTERN_ASK_ONLY") != null) {
+        return;
+    }
+
+    Test.add_data_func ("/ui/open", () => {
+        var loop = new MainLoop ();
+        stage_open.begin (app, (obj, res) => {
+            stage_open.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/find-and-notes", () => {
+        var loop = new MainLoop ();
+        stage_find_and_notes.begin (app, (obj, res) => {
+            stage_find_and_notes.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/step-through", () => {
+        var loop = new MainLoop ();
+        stage_step_through.begin (app, (obj, res) => {
+            stage_step_through.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/save-and-export", () => {
+        var loop = new MainLoop ();
+        stage_save_and_export.begin (app, (obj, res) => {
+            stage_save_and_export.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/edit-and-format", () => {
+        var loop = new MainLoop ();
+        stage_edit_and_format.begin (app, (obj, res) => {
+            stage_edit_and_format.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/slide-operations", () => {
+        var loop = new MainLoop ();
+        stage_slide_operations.begin (app, (obj, res) => {
+            stage_slide_operations.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/insert", () => {
+        var loop = new MainLoop ();
+        stage_insert.begin (app, (obj, res) => {
+            stage_insert.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/slide-show", () => {
+        var loop = new MainLoop ();
+        stage_slide_show.begin (app, (obj, res) => {
+            stage_slide_show.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/presenter-view", () => {
+        var loop = new MainLoop ();
+        stage_presenter_view.begin (app, (obj, res) => {
+            stage_presenter_view.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/transition-effects", () => {
+        var loop = new MainLoop ();
+        stage_transition_effects.begin (app, (obj, res) => {
+            stage_transition_effects.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/dragging", () => {
+        var loop = new MainLoop ();
+        stage_dragging.begin (app, (obj, res) => {
+            stage_dragging.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/keyboard-and-clipboard", () => {
+        var loop = new MainLoop ();
+        stage_keyboard_and_clipboard.begin (app, (obj, res) => {
+            stage_keyboard_and_clipboard.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/layout-gallery", () => {
+        var loop = new MainLoop ();
+        stage_layout_gallery.begin (app, (obj, res) => {
+            stage_layout_gallery.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/new-from-template", () => {
+        var loop = new MainLoop ();
+        stage_new_from_template.begin (app, (obj, res) => {
+            stage_new_from_template.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/two-monitors", () => {
+        var loop = new MainLoop ();
+        stage_two_monitors.begin (app, (obj, res) => {
+            stage_two_monitors.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/animations", () => {
+        var loop = new MainLoop ();
+        stage_animations.begin (app, (obj, res) => {
+            stage_animations.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/layouts", () => {
+        var loop = new MainLoop ();
+        stage_layouts.begin (app, (obj, res) => {
+            stage_layouts.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/design", () => {
+        var loop = new MainLoop ();
+        stage_design.begin (app, (obj, res) => {
+            stage_design.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/comments", () => {
+        var loop = new MainLoop ();
+        stage_comments.begin (app, (obj, res) => {
+            stage_comments.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/slide-links", () => {
+        var loop = new MainLoop ();
+        stage_slide_links.begin (app, (obj, res) => {
+            stage_slide_links.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/link-dialog", () => {
+        var loop = new MainLoop ();
+        stage_link_dialog.begin (app, (obj, res) => {
+            stage_link_dialog.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/spelling", () => {
+        var loop = new MainLoop ();
+        stage_spelling.begin (app, (obj, res) => {
+            stage_spelling.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/thesaurus", () => {
+        var loop = new MainLoop ();
+        stage_thesaurus.begin (app, (obj, res) => {
+            stage_thesaurus.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/charts", () => {
+        var loop = new MainLoop ();
+        stage_charts.begin (app, (obj, res) => {
+            stage_charts.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/diagrams-and-decorative-text", () => {
+        var loop = new MainLoop ();
+        stage_diagrams_and_decorative_text.begin (app, (obj, res) => {
+            stage_diagrams_and_decorative_text.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/transition-gallery", () => {
+        var loop = new MainLoop ();
+        stage_transition_gallery.begin (app, (obj, res) => {
+            stage_transition_gallery.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/animation-pane", () => {
+        var loop = new MainLoop ();
+        stage_animation_pane.begin (app, (obj, res) => {
+            stage_animation_pane.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/shape-formatting", () => {
+        var loop = new MainLoop ();
+        stage_shape_formatting.begin (app, (obj, res) => {
+            stage_shape_formatting.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/preferences", () => {
+        var loop = new MainLoop ();
+        stage_preferences.begin (app, (obj, res) => {
+            stage_preferences.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/media", () => {
+        var loop = new MainLoop ();
+        stage_media.begin (app, (obj, res) => {
+            stage_media.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/ink", () => {
+        var loop = new MainLoop ();
+        stage_ink.begin (app, (obj, res) => {
+            stage_ink.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/shortcuts-and-about", () => {
+        var loop = new MainLoop ();
+        stage_shortcuts_and_about.begin (app, (obj, res) => {
+            stage_shortcuts_and_about.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/recovery", () => {
+        var loop = new MainLoop ();
+        check_recovery.begin (app, (obj, res) => {
+            check_recovery.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_data_func ("/ui/chart-and-history", () => {
+        var loop = new MainLoop ();
+        check_chart_and_history.begin (app, (obj, res) => {
+            check_chart_and_history.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    });
+}
+
 int main (string[] args) {
     if (Environment.get_variable ("LECTERN_HEADLESS") == null) {
         print ("skipped: run through tools/test-headless.sh\n");
         return 77;
     }
+    Test.init (ref args);
+    // GTK, GStreamer and the compositor warn about things outside this app; only errors end the run.
+    Log.set_always_fatal (LogLevelFlags.FLAG_RECURSION | LogLevelFlags.LEVEL_ERROR);
     var app = new Lectern.Application ();
     app.flags |= ApplicationFlags.NON_UNIQUE;
-    var done = false;
-    app.startup.connect_after (() => drive.begin (app, (obj, res) => {
-        drive.end (res);
-        done = true;
-    }));
+    var result = -1;
+    app.startup.connect_after (() => {
+        app.hold ();
+        dress ();
+        add_stages (app);
+        // The stages run once the application is up; each waits in a main loop of its own
+        Idle.add (() => {
+            result = Test.run ();
+            app.release ();
+            // Activation leaves a window of its own open
+            app.quit ();
+            return Source.REMOVE;
+        });
+    });
     var status = app.run ({ args[0] });
-    return status == 0 && done ? 0 : 1;
+    return status != 0 ? status : result;
 }

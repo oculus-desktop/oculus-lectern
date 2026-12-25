@@ -12,7 +12,7 @@ test(
     'session',
     session_test,
     env: ['LECTERN_FIXTURE=' + meson.project_source_root() / 'test' / 'fixtures' / 'deck.deckcraft'],
-    timeout: 120,
+    timeout: 240,
 )
 
 # Drives the real window; run through tools/test-headless.sh, never on the live desktop. Exits 77 (skipped) without
@@ -42,6 +42,6 @@ test(
     'ui-smoke',
     ui_smoke_test,
     env: ui_smoke_env,
-    timeout: 120,
+    timeout: 240,
     is_parallel: false,
 )
