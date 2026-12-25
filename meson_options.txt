@@ -1,0 +1,2 @@
+option('headless_tests', type: 'boolean', value: false,
+       description: 'Let meson test drive the real window; only where there is no live desktop (CI, a throwaway display)')

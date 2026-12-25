@@ -1,0 +1,4 @@
+[wrap-git]
+url = https://github.com/oculus-desktop/oculus-craft.git
+revision = 16f5b96b6f7d8e5e1d33667644db019e2a720746
+depth = 1

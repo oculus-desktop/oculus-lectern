@@ -1,0 +1,19 @@
+# cargo builds the engine
+cargo
+rust
+git-core
+pkgconfig(granite-9)
+pkgconfig(marble-9)
+pkgconfig(marble-core-1)
+pkgconfig(gtk4)
+pkgconfig(libadwaita-1)
+pkgconfig(json-glib-1.0)
+pkgconfig(poppler-glib)
+gcc-c++
+pkgconfig(gstreamer-1.0)
+pkgconfig(gstreamer-app-1.0)
+pkgconfig(mythes)
+mythes-devel
+hunspell-devel
+mythes-en
+gstreamer1-plugins-base
