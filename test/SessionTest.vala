@@ -23,18 +23,52 @@ private void run_case (owned CaseStart start) {
 
 private delegate void CaseStart (owned Done done);
 
-// A session with the fixture open; every case gets its own.
-private async Lectern.Engine.Session open_fixture (out int slides) {
-    var session = new Lectern.Engine.Session ();
+// Every case gets a session of its own
+private Lectern.Engine.Session? session = null;
+
+private void session_up (void* fixture) {
+    session = new Lectern.Engine.Session ();
+}
+
+private void session_down (void* fixture) {
+    session = null;
+}
+
+// A thesaurus folder holding one English word, removed afterwards
+private string? mythes_dir = null;
+
+private void mythes_up (void* fixture) {
+    try {
+        mythes_dir = DirUtils.make_tmp ("lectern-mythes-XXXXXX");
+        FileUtils.set_contents (Path.build_filename (mythes_dir, "th_en_US_v2.dat"), "UTF-8\nhappy|1\n(adj)|glad\n");
+        FileUtils.set_contents (Path.build_filename (mythes_dir, "th_en_US_v2.idx"), "UTF-8\n1\nhappy|6\n");
+    } catch (FileError e) {
+        error ("%s", e.message);
+    }
+    Environment.set_variable ("LECTERN_MYTHES_DIR", mythes_dir, true);
+}
+
+private void mythes_down (void* fixture) {
+    // GLib also calls this for a case that a filtered run leaves out, which was never set up
+    if (mythes_dir == null) {
+        return;
+    }
+    Environment.unset_variable ("LECTERN_MYTHES_DIR");
+    FileUtils.unlink (Path.build_filename (mythes_dir, "th_en_US_v2.dat"));
+    FileUtils.unlink (Path.build_filename (mythes_dir, "th_en_US_v2.idx"));
+    DirUtils.remove (mythes_dir);
+    mythes_dir = null;
+}
+
+// Opens the fixture deck in the case's session
+private async void open_fixture (out int slides) {
     var opened = yield session.open (Environment.get_variable ("LECTERN_FIXTURE"));
     assert_true (opened.ok);
     slides = (int) opened.state.get_int_member ("slides");
-    return session;
 }
 
 // A new deck is blank and 16:9; the first one a session makes is "Presentation1".
 private async void check_new_deck () {
-    var session = new Lectern.Engine.Session ();
     var first = yield session.new_deck ();
     assert_true (first.ok);
     assert_true (first.state.get_string_member ("title").has_suffix ("1"));
@@ -44,7 +78,6 @@ private async void check_new_deck () {
 }
 
 private async void check_open_and_render () {
-    var session = new Lectern.Engine.Session ();
     var opened = yield session.open (Environment.get_variable ("LECTERN_FIXTURE"));
     assert_true (opened.ok);
     assert_nonnull (opened.state);
@@ -69,7 +102,7 @@ private async void check_open_and_render () {
 
 private async void check_commands () {
     int slides;
-    var session = yield open_fixture (out slides);
+    yield open_fixture (out slides);
 
     // A command changes the document and the state follows; undo restores it.
     var added = yield session.execute ("slide.new", "{\"layout\":\"titleOnly\",\"title\":\"Hello\"}");
@@ -83,7 +116,7 @@ private async void check_commands () {
 }
 
 private async void check_failures () {
-    var session = yield open_fixture (null);
+    yield open_fixture (null);
     // Failures are reported, and the session carries on.
     var bad = yield session.execute ("no.such.command");
     assert_false (bad.ok);
@@ -98,7 +131,7 @@ private async void check_failures () {
 
 // A new deck replaces the open one.
 private async void check_replace () {
-    var session = yield open_fixture (null);
+    yield open_fixture (null);
     var fresh = yield session.new_deck ();
     assert_true (fresh.ok);
     assert_cmpint64 (fresh.state.get_int_member ("slides"), CompareOperator.GE, 1);
@@ -106,59 +139,50 @@ private async void check_replace () {
 
 // A locale that names no language gets the English thesaurus
 void check_thesaurus_fallback () {
-    try {
-        var dir = DirUtils.make_tmp ("lectern-mythes-XXXXXX");
-        var dat = Path.build_filename (dir, "th_en_US_v2.dat");
-        var idx = Path.build_filename (dir, "th_en_US_v2.idx");
-        FileUtils.set_contents (dat, "UTF-8\nhappy|1\n(adj)|glad\n");
-        FileUtils.set_contents (idx, "UTF-8\n1\nhappy|6\n");
-        Environment.set_variable ("LECTERN_MYTHES_DIR", dir, true);
-        foreach (unowned var locale in new string[] { "C", "C.UTF-8", "POSIX" }) {
-            var thesaurus = new Lectern.Thesaurus (locale);
-            assert_cmpstr (thesaurus.source, CompareOperator.EQ, dat);
-            assert_cmpint (thesaurus.lookup ("happy").length, CompareOperator.EQ, 1);
-        }
-        Environment.unset_variable ("LECTERN_MYTHES_DIR");
-        FileUtils.unlink (dat);
-        FileUtils.unlink (idx);
-        DirUtils.remove (dir);
-    } catch (FileError e) {
-        error ("%s", e.message);
+    var dat = Path.build_filename (mythes_dir, "th_en_US_v2.dat");
+    foreach (unowned var locale in new string[] { "C", "C.UTF-8", "POSIX" }) {
+        var thesaurus = new Lectern.Thesaurus (locale);
+        assert_cmpstr (thesaurus.source, CompareOperator.EQ, dat);
+        assert_cmpint (thesaurus.lookup ("happy").length, CompareOperator.EQ, 1);
     }
 }
 
 int main (string[] args) {
     Test.init (ref args);
-    Test.add_func ("/thesaurus/fallback", check_thesaurus_fallback);
-    Test.add_data_func ("/session/new-deck", () => run_case ((done) => {
+    var thesaurus = new TestSuite ("thesaurus");
+    thesaurus.add (new TestCase ("fallback", mythes_up, (fixture) => check_thesaurus_fallback (), mythes_down));
+    TestSuite.get_root ().add_suite ((owned) thesaurus);
+    var sessions = new TestSuite ("session");
+    sessions.add (new TestCase ("new-deck", session_up, (fixture) => run_case ((done) => {
         check_new_deck.begin ((obj, res) => {
             check_new_deck.end (res);
             done ();
         });
-    }));
-    Test.add_data_func ("/session/open-and-render", () => run_case ((done) => {
+    }), session_down));
+    sessions.add (new TestCase ("open-and-render", session_up, (fixture) => run_case ((done) => {
         check_open_and_render.begin ((obj, res) => {
             check_open_and_render.end (res);
             done ();
         });
-    }));
-    Test.add_data_func ("/session/commands-and-undo", () => run_case ((done) => {
+    }), session_down));
+    sessions.add (new TestCase ("commands-and-undo", session_up, (fixture) => run_case ((done) => {
         check_commands.begin ((obj, res) => {
             check_commands.end (res);
             done ();
         });
-    }));
-    Test.add_data_func ("/session/failures", () => run_case ((done) => {
+    }), session_down));
+    sessions.add (new TestCase ("failures", session_up, (fixture) => run_case ((done) => {
         check_failures.begin ((obj, res) => {
             check_failures.end (res);
             done ();
         });
-    }));
-    Test.add_data_func ("/session/new-deck-replaces", () => run_case ((done) => {
+    }), session_down));
+    sessions.add (new TestCase ("new-deck-replaces", session_up, (fixture) => run_case ((done) => {
         check_replace.begin ((obj, res) => {
             check_replace.end (res);
             done ();
         });
-    }));
+    }), session_down));
+    TestSuite.get_root ().add_suite ((owned) sessions);
     return Test.run ();
 }
