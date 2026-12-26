@@ -519,6 +519,9 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         with_ask.append (ask_revealer);
         toast_overlay.child = with_ask;
         child = toast_overlay;
+        // Stained Glass lets the window be see-through, so what is under the header bar is painted
+        add_css_class ("glass");
+        toast_overlay.add_css_class (Granite.STYLE_CLASS_BACKGROUND);
 
         add_actions ();
         OculusCraft.ZoomControl.add_actions (this, slide_view);

@@ -5,8 +5,8 @@
 
 namespace Lectern.Style {
     /** The header bar colour: same pair as the AppStream branding, so the store and the app match. */
-    public OculusCraft.Brand brand () {
-        return new OculusCraft.Brand ("#cf4033", "#8f2a22");
+    public Marble.Brand brand () {
+        return new Marble.Brand ("#cf4033", "#8f2a22");
     }
 
     /** Loads the app's CSS (the shared rules come from liboculuscraft). Call once the display exists. */
