@@ -103,6 +103,9 @@ subdir('data')
 subdir('po')
 subdir('test')
 
+# GSettings reads only compiled schemas: without this the app aborts at launch.
+gnome.post_install(glib_compile_schemas: true)
+
 # Licences of every Rust crate the engine links (needs cargo and the crate sources; skipped without python3).
 python = find_program('python3', required: false)
 if python.found()
