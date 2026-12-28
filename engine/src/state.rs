@@ -25,6 +25,8 @@ pub fn snapshot(session: &Session) -> Value {
         "hiddenSlides": doc.doc.slides.iter().enumerate().filter(|(_, s)| s.hidden).map(|(i, _)| i).collect::<Vec<_>>(),
         "selectedSlides": doc.selection.slides.len(),
         "selectedShapes": doc.selection.shapes,
+        // Tables and charts cannot be rotated or flipped, nor groups holding one
+        "turnable": !doc.selected_shapes().into_iter().any(holds_table_or_chart),
         "editingText": doc.selection.text.is_some(),
         "canUndo": !doc.history.undo.is_empty(),
         "canRedo": !doc.history.redo.is_empty(),
@@ -33,6 +35,49 @@ pub fn snapshot(session: &Session) -> Value {
         "missingFonts": doc.missing_fonts,
         "overlay": overlay(doc),
     })
+}
+
+fn holds_table_or_chart(shape: &deckcraft_model::Shape) -> bool {
+    let mut found = false;
+    deckcraft_model::walk(std::slice::from_ref(shape), &mut |x, _| {
+        found |= matches!(x.kind, deckcraft_model::ShapeKind::Table(_) | deckcraft_model::ShapeKind::Chart(_));
+    });
+    found
+}
+
+/// Every slide's title and body placeholders for the outline view: `[{title: {id, text}|null, body: {id, text,
+/// locked}|null}]`. A body's lines are its paragraphs, led by a tab per level; `locked` marks one with line breaks
+/// inside a paragraph, which plain lines cannot write back.
+pub fn outline(session: &Session) -> Value {
+    use deckcraft_model::PhType;
+    let Some(doc) = session.active() else {
+        return json!([]);
+    };
+    let slides: Vec<Value> = doc
+        .doc
+        .slides
+        .iter()
+        .map(|slide| {
+            let placeholder = |kinds: &[PhType]| {
+                slide
+                    .shapes
+                    .iter()
+                    .find(|shape| shape.kind == deckcraft_model::ShapeKind::Shape && shape.ph_type().is_some_and(|k| kinds.contains(&k)))
+            };
+            let title = placeholder(&[PhType::Title, PhType::CtrTitle]).map(|shape| {
+                json!({ "id": shape.id, "text": shape.text.as_ref().map(|t| t.text()).unwrap_or_default() })
+            });
+            let body = placeholder(&[PhType::Body, PhType::Obj, PhType::SubTitle]).map(|shape| {
+                let paragraphs = shape.text.as_ref().map(|t| t.paragraphs.as_slice()).unwrap_or_default();
+                let lines: Vec<String> =
+                    paragraphs.iter().map(|p| format!("{}{}", "\t".repeat(usize::from(p.level)), p.text())).collect();
+                let locked = paragraphs.iter().any(|p| p.text().contains(['\n', '\u{b}']));
+                json!({ "id": shape.id, "text": lines.join("\n"), "locked": locked })
+            });
+            json!({ "title": title, "body": body })
+        })
+        .collect();
+    Value::Array(slides)
 }
 
 /// What the editor draws over the slide raster, in slide points: the corners of each selected shape (clockwise from
@@ -78,7 +123,7 @@ fn overlay(doc: &deckcraft_engine::DocState) -> Value {
         .unwrap_or_else(|| selected_cells(doc));
     // The rotation handle of a single selected shape, above its top edge in the rotated frame (as the engine hit-tests it).
     let rotate = match doc.selected_shapes().as_slice() {
-        [shape] => {
+        [shape] if !holds_table_or_chart(shape) => {
             let x = deckcraft_engine::cmd::xfrm_of(&doc.doc, &doc.selection, shape);
             let up = if x.flip_v { 1.0 } else { -1.0 };
             let d = up * (x.h / 2.0 + 20.0);

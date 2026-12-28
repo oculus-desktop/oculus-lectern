@@ -7,6 +7,7 @@ src/Widgets/ChartDataDialog.vala
 src/Widgets/CommentsPopover.vala
 src/Widgets/DeckFinder.vala
 src/Widgets/DesignPopover.vala
+src/Widgets/OutlineView.vala
 src/Widgets/FormatBar.vala
 src/Widgets/PresenterView.vala
 src/Widgets/ShapePopover.vala

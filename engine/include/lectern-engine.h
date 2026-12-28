@@ -44,6 +44,7 @@ int         lc_session_run (LcSession *session, const char *command, const char 
 /* JSON snapshot: title, path, dirty, revision, slides, size, current slide, selection, undo/redo. Free with lc_string_free. */
 char       *lc_session_state (LcSession *session);
 /* JSON array of every command with enabled state. Free with lc_string_free. */
+char       *lc_session_outline (LcSession *session);
 char       *lc_session_commands (LcSession *session);
 /* JSON array of the UI requests the engine queued since the last call. Free with lc_string_free. */
 char       *lc_session_take_requests (LcSession *session);

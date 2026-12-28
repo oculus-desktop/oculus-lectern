@@ -143,9 +143,8 @@ public class Lectern.DeckFinder : Object, OculusCraft.FindProvider {
                 return yield find_match (text, options, true);
             }
             var at = ",\"at\":{\"slide\":%d,\"para\":%d,\"start\":%d".printf (current.slide, current.para, current.start);
-            if (current.shape >= 0) {
-                at += ",\"shape\":%lld".printf (current.shape);
-            }
+            // The engine wants the shape named; null is the speaker notes
+            at += current.shape >= 0 ? ",\"shape\":%lld".printf (current.shape) : ",\"shape\":null";
             if (current.row >= 0) {
                 at += ",\"cell\":[%d,%d]".printf (current.row, current.col);
             }

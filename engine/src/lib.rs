@@ -165,6 +165,15 @@ pub unsafe extern "C" fn lc_session_state(session: *mut LcSession) -> *mut c_cha
     query(session, |e| Ok(state::snapshot(e)))
 }
 
+/// The slides' titles and bullets as JSON (see `state::outline`). Free with `lc_string_free`.
+///
+/// # Safety
+/// `session` must be valid.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lc_session_outline(session: *mut LcSession) -> *mut c_char {
+    query(session, |e| Ok(state::outline(e)))
+}
+
 /// Every command with its label, menu place, shortcut, parameter help and whether it is enabled now, as a JSON
 /// array. The UI greys its controls from this instead of copying the engine's rules. Free with `lc_string_free`.
 ///
@@ -353,6 +362,25 @@ mod tests {
         let s = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
         unsafe { lc_string_free(p) };
         s
+    }
+
+    #[test]
+    fn the_outline_lists_titles_and_bullets_with_their_levels() {
+        unsafe {
+            let s = lc_session_new();
+            assert_eq!(lc_session_new_deck(s, std::ptr::null()), 0);
+            let layout = cs(r#"{"layout":"Title and Content"}"#);
+            assert_eq!(lc_session_run(s, cs("slide.new").as_ptr(), layout.as_ptr()), 0);
+            let read = |s| serde_json::from_str::<serde_json::Value>(&take(lc_session_outline(s))).unwrap();
+            let body = read(s)[1]["body"]["id"].as_u64().unwrap();
+            let set = cs(&format!(r#"{{"slide":1,"id":{body},"text":"a\n\tb","outline":true}}"#));
+            assert_eq!(lc_session_run(s, cs("text.set").as_ptr(), set.as_ptr()), 0);
+            let outline = read(s);
+            assert_eq!(outline[1]["body"]["text"], "a\n\tb");
+            assert_eq!(outline[1]["body"]["locked"], false);
+            assert!(outline[1]["title"]["id"].is_u64());
+            lc_session_free(s);
+        }
     }
 
     #[test]

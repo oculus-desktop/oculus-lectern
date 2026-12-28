@@ -468,6 +468,150 @@ private async void stage_open (Lectern.Application app) {
     yield settle (300);
 }
 
+// The deck's title and bullets of slide 1, as the outline view reads them
+private async Json.Object outline_slide (Lectern.MainWindow window, int index) {
+    var slides = yield window.engine.outline ();
+    return slides.get_object_element (index);
+}
+
+private async void stage_outline (Lectern.Application app) {
+    unowned var window = deck;
+    assert_true ((yield window.engine.execute ("slide.new", "{\"layout\":\"Title and Content\"}")).ok);
+    yield settle (500);
+    var index = 1;
+    window.activate_action ("outline-view", null);
+    yield settle (800);
+    var view = window.outline_view;
+    assert_cmpint (view.slide_count (), CompareOperator.EQ, 2);
+    var entry = view.entry (index);
+    assert_nonnull (entry.title);
+    assert_nonnull (entry.body);
+    screenshot (window, "outline");
+
+    // What is typed reaches the slide, with a tab for each level
+    entry.title.text = "Typed in the outline";
+    entry.body.buffer.text = "first\nsecond";
+    Gtk.TextIter second;
+    entry.body.buffer.get_iter_at_line (out second, 1);
+    entry.body.buffer.place_cursor (second);
+    view.change_level (entry.body, 1);
+    assert_cmpstr (entry.body.buffer.text, CompareOperator.EQ, "first\n\tsecond");
+    yield settle (1500);
+    var slide = yield outline_slide (window, index);
+    assert_cmpstr (slide.get_object_member ("title").get_string_member ("text"), CompareOperator.EQ, "Typed in the outline");
+    assert_cmpstr (slide.get_object_member ("body").get_string_member ("text"), CompareOperator.EQ, "first\n\tsecond");
+
+    // A level out, and no further than the margin
+    view.change_level (entry.body, -1);
+    view.change_level (entry.body, -1);
+    assert_cmpstr (entry.body.buffer.text, CompareOperator.EQ, "first\nsecond");
+
+    // Text typed just before a save is in the file
+    entry.title.text = "Saved straight away";
+    var folder = DirUtils.make_tmp ("lectern-outline-XXXXXX");
+    var copy = Path.build_filename (folder, "outline.pptx");
+    assert_true (yield window.save_to (copy));
+    var saved = new Lectern.Engine.Session ();
+    assert_true ((yield saved.open (copy)).ok);
+    var reread = (yield saved.outline ()).get_object_element (index);
+    assert_cmpstr (reread.get_object_member ("title").get_string_member ("text"), CompareOperator.EQ, "Saved straight away");
+
+    // An edit made on the slide shows in the outline
+    assert_true ((yield window.engine.execute ("text.set",
+        "{\"slide\":%d,\"id\":%lld,\"text\":\"From the slide\"}".printf (index, entry.title_id))).ok);
+    yield view.refresh ();
+    assert_cmpstr (view.entry (index).title.text, CompareOperator.EQ, "From the slide");
+    window.activate_action ("outline-view", null);
+}
+
+private async void stage_turning (Lectern.Application app) {
+    unowned var window = deck;
+    assert_true ((yield window.engine.execute ("slide.new", "{\"layout\":\"Blank\"}")).ok);
+    var shape = yield window.engine.execute ("shape.insert", "{\"preset\":\"rect\"}");
+    assert_true (shape.ok);
+    assert_true (shape.state.get_boolean_member ("turnable"));
+    yield window.shape_popover.read_geometry ();
+    assert_true (window.shape_popover.can_turn);
+    assert_false (shape.state.get_object_member ("overlay").get_null_member ("rotate"));
+
+    foreach (var insert in new string[] { "insert.table", "insert.chart" }) {
+        var made = yield window.engine.execute (insert, insert == "insert.table" ? "{\"rows\":2,\"cols\":2}" : "{\"type\":\"column\"}");
+        assert_true (made.ok);
+        assert_false (made.state.get_boolean_member ("turnable"));
+        assert_true (made.state.get_object_member ("overlay").get_null_member ("rotate"));
+        yield window.shape_popover.read_geometry ();
+        assert_false (window.shape_popover.can_turn);
+    }
+}
+
+private async void stage_restore_theme (Lectern.Application app) {
+    // A presentation with a theme of its own: one that is not among the built-in ones when it is opened
+    assert_true ((yield deck.engine.execute ("design.variant", "{\"index\":1}")).ok);
+    var folder = DirUtils.make_tmp ("lectern-theme-XXXXXX");
+    var copy = Path.build_filename (folder, "themed.pptx");
+    assert_true (yield deck.save_to (copy));
+    var window = new Lectern.MainWindow (app);
+    window.present ();
+    var themed = Path.build_filename (folder, "reopened.pptx");
+    File.new_for_path (copy).copy (File.new_for_path (themed), FileCopyFlags.NONE);
+    window.open_file (File.new_for_path (themed));
+    for (int i = 0; i < 50 && !window.has_document; i++) {
+        yield settle (100);
+    }
+    yield settle (600);
+    yield window.design_popover.load ();
+    var restore = window.design_popover.restore_button;
+    assert_true (restore.visible);
+    assert_false (restore.sensitive);
+    var themes = Json.from_string ((yield window.engine.execute ("design.themes")).result).get_object ().get_array_member ("themes");
+    var other = themes.get_object_element (themes.get_length () - 1).get_string_member ("name");
+    assert_true ((yield window.engine.execute ("design.theme", "{\"name\":\"%s\"}".printf (other))).ok);
+    yield window.design_popover.load ();
+    assert_true (restore.sensitive);
+    restore.clicked ();
+    yield settle (800);
+    assert_false (restore.sensitive);
+    window.force_close ();
+}
+
+private async void stage_small_pdf (Lectern.Application app) {
+    unowned var window = deck;
+    var folder = DirUtils.make_tmp ("lectern-pdf-XXXXXX");
+    // Noise does not compress, so the resolution it is kept at shows in the size of the file
+    var pixbuf = new Gdk.Pixbuf (Gdk.Colorspace.RGB, false, 8, 2400, 1600);
+    unowned uint8[] pixels = pixbuf.get_pixels_with_length ();
+    for (int i = 0; i < pixels.length; i++) {
+        pixels[i] = (uint8) Random.int_range (0, 256);
+    }
+    var picture = Path.build_filename (folder, "noise.png");
+    pixbuf.save (picture, "png");
+    assert_true ((yield window.engine.execute ("slide.new", "{\"layout\":\"Blank\"}")).ok);
+    assert_true ((yield window.engine.execute ("insert.picture", "{\"path\":\"%s\"}".printf (picture))).ok);
+
+    var full = Path.build_filename (folder, "full.pdf");
+    assert_true (yield window.export_pdf_to (full));
+    window.pdf_dpi = 72;
+    var small = Path.build_filename (folder, "small.pdf");
+    assert_true (yield window.export_pdf_to (small));
+    window.pdf_dpi = 0;
+    var whole = File.new_for_path (full).query_info (FileAttribute.STANDARD_SIZE, FileQueryInfoFlags.NONE).get_size ();
+    var reduced = File.new_for_path (small).query_info (FileAttribute.STANDARD_SIZE, FileQueryInfoFlags.NONE).get_size ();
+    assert_true (reduced < whole / 2);
+    assert_nonnull (window.lookup_action ("export-small-pdf"));
+}
+
+private async void stage_replace_in_notes (Lectern.Application app) {
+    unowned var window = deck;
+    var finder = new Lectern.DeckFinder (window.engine);
+    window.notes_text = "umbrella";
+    yield settle (1200);
+    var options = OculusCraft.FindOptions ();
+    yield finder.find_match ("umbrella", options, true);
+    yield finder.replace_match ("umbrella", "parasol", options, false);
+    var notes = yield window.engine.execute ("slide.inspect", "{}");
+    assert_cmpstr (Json.from_string (notes.result).get_object ().get_string_member ("notes"), CompareOperator.EQ, "parasol");
+}
+
 private async void stage_find_and_notes (Lectern.Application app) {
     unowned var window = deck;
     // Find looks through the slides' text, case-insensitively, and says when there is none.
@@ -1501,6 +1645,46 @@ private void add_stages (Lectern.Application app) {
         var loop = new MainLoop ();
         stage_edit_and_format.begin (ui_app, (obj, res) => {
             stage_edit_and_format.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    }, ui_down));
+    suite.add (new TestCase ("outline", deck_up, (fixture) => {
+        var loop = new MainLoop ();
+        stage_outline.begin (ui_app, (obj, res) => {
+            stage_outline.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    }, ui_down));
+    suite.add (new TestCase ("turning", deck_up, (fixture) => {
+        var loop = new MainLoop ();
+        stage_turning.begin (ui_app, (obj, res) => {
+            stage_turning.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    }, ui_down));
+    suite.add (new TestCase ("restore-theme", deck_up, (fixture) => {
+        var loop = new MainLoop ();
+        stage_restore_theme.begin (ui_app, (obj, res) => {
+            stage_restore_theme.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    }, ui_down));
+    suite.add (new TestCase ("small-pdf", deck_up, (fixture) => {
+        var loop = new MainLoop ();
+        stage_small_pdf.begin (ui_app, (obj, res) => {
+            stage_small_pdf.end (res);
+            loop.quit ();
+        });
+        loop.run ();
+    }, ui_down));
+    suite.add (new TestCase ("replace-in-notes", deck_up, (fixture) => {
+        var loop = new MainLoop ();
+        stage_replace_in_notes.begin (ui_app, (obj, res) => {
+            stage_replace_in_notes.end (res);
             loop.quit ();
         });
         loop.run ();

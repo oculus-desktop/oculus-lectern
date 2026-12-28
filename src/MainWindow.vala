@@ -170,6 +170,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         file_menu.append (_("New from Template…"), "win.new-template");
         file_menu.append (_("Save As…"), "win.save-as");
         file_menu.append (_("Export as PDF…"), "win.export-pdf");
+        file_menu.append (_("Export as Smaller PDF (150 DPI)…"), "win.export-small-pdf");
         file_menu.append (_("Print…"), "win.print");
         var menu = new Menu ();
         menu.append_section (_("Open Recent"), recent_menu);
@@ -184,6 +185,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         view_menu.append (_("Find and Replace…"), "win.replace");
         view_menu.append (_("Check Spelling…"), "win.spelling");
         view_menu.append (_("Thesaurus…"), "win.thesaurus");
+        view_menu.append (_("Outline"), "win.outline-view");
         view_menu.append (_("Speaker Notes"), "win.show-notes");
         {
             var ask_item = new MenuItem (_("Ask"), "win.ask");
@@ -467,13 +469,30 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         stage.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
         stage.append (notes_revealer);
 
+        outline_view = new OutlineView (session) { width_request = 190 };
+        outline_view.changed.connect ((state) => {
+            on_edited (state);
+            slide_view.refresh ();
+            sync_sorter.begin (state);
+        });
+        outline_view.visited.connect ((index) => {
+            var row = sorter.get_row_at_index (index);
+            if (row != null && row != sorter.get_selected_row ()) {
+                sorter.select_row (row);
+            }
+        });
+        // The slide list and the outline share the side pane
+        side_pane.add_named (sorter_scroller, "slides");
+        side_pane.add_named (outline_view, "outline");
+
         var editor = new Gtk.Paned (Gtk.Orientation.HORIZONTAL) {
-            start_child = sorter_scroller,
+            start_child = side_pane,
             end_child = stage,
             resize_start_child = false,
             shrink_start_child = false,
             position = 200
         };
+        paned = editor;
 
         status_bar.set_start (status);
         status_bar.margin_start = 12;
@@ -540,7 +559,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         new_template.activate.connect (() => on_new_from_template.begin ());
         add_action (new_template);
 
-        foreach (var entry in new string[] { "save", "save-as", "export-pdf", "print" }) {
+        foreach (var entry in new string[] { "save", "save-as", "export-pdf", "export-small-pdf", "print" }) {
             var action = new SimpleAction (entry, null);
             action.set_enabled (false);
             action.activate.connect (() => {
@@ -548,6 +567,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
                     case "save": save.begin (); break;
                     case "save-as": save_as.begin (); break;
                     case "export-pdf": export_pdf.begin (); break;
+                    case "export-small-pdf": export_small_pdf.begin (); break;
                     default: print_document.begin (); break;
                 }
             });
@@ -709,6 +729,13 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             notes_revealer.reveal_child = value.get_boolean ();
         });
         add_action (notes);
+
+        var outline = new SimpleAction.stateful ("outline-view", null, new Variant.boolean (false));
+        outline.change_state.connect ((value) => {
+            outline.set_state (value);
+            show_outline (value.get_boolean ());
+        });
+        add_action (outline);
 
         var next = new SimpleAction ("next-slide", null);
         next.activate.connect (() => step (1));
@@ -948,6 +975,9 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
     }
 
     protected override async string? engine_save (string path, bool in_place) {
+        // What was just typed beside the slide is part of the presentation
+        flush_notes ();
+        outline_view.flush ();
         var result = in_place ? yield session.execute ("file.save", "{}")
                               : yield session.execute ("file.saveAs", params_json ("path", path));
         take_state (result.state);
@@ -967,8 +997,25 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         return result.ok;
     }
 
+    /** The resolution of pictures in an exported PDF; 0 keeps the engine's own (test access). */
+    public int pdf_dpi { get; set; default = 0; }
+
+    // Pictures are brought down to 150 DPI: plenty for a screen or a handout, and a much smaller file
+    private async void export_small_pdf () {
+        pdf_dpi = 150;
+        yield export_pdf ();
+        pdf_dpi = 0;
+    }
+
     protected override async string? engine_export_pdf (string path) {
-        var result = yield session.execute ("file.export", params_json ("path", path, "pdf"));
+        var builder = new Json.Builder ();
+        builder.begin_object ().set_member_name ("path").add_string_value (path)
+            .set_member_name ("format").add_string_value ("pdf");
+        if (pdf_dpi > 0) {
+            builder.set_member_name ("dpi").add_int_value (pdf_dpi);
+        }
+        builder.end_object ();
+        var result = yield session.execute ("file.export", Json.to_string (builder.get_root (), false));
         return result.ok ? null : (result.error ?? _("The presentation could not be exported."));
     }
 
@@ -1021,7 +1068,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         animation_button.sensitive = true;
         shape_button.sensitive = true;
         comments_button.sensitive = true;
-        foreach (var entry in new string[] { "save", "save-as", "export-pdf", "print", "new-slide", "duplicate-slide", "delete-slide", "move-slide-up", "move-slide-down", "insert", "diagram", "edit-diagram", "decorative-text", "chart-data", "link", "remove-link", "spelling", "thesaurus", "new-slide-layout", "slide-layout", "change-layout", "present", "present-current", "present-presenter", "hide-slide" }) {
+        foreach (var entry in new string[] { "save", "save-as", "export-pdf", "export-small-pdf", "print", "new-slide", "duplicate-slide", "delete-slide", "move-slide-up", "move-slide-down", "insert", "diagram", "edit-diagram", "decorative-text", "chart-data", "link", "remove-link", "spelling", "thesaurus", "new-slide-layout", "slide-layout", "change-layout", "present", "present-current", "present-presenter", "hide-slide" }) {
             ((SimpleAction) lookup_action (entry)).set_enabled (true);
         }
         slide_total = state != null ? (int) state.get_int_member ("slides") : 0;
@@ -1232,6 +1279,9 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         if (deck_revision != before) {
             refresh_current_thumbnail ();
             refresh_texts.begin ();
+            if (side_pane.visible_child_name == "outline") {
+                outline_view.refresh.begin ();
+            }
         }
     }
 
@@ -1941,6 +1991,21 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         yield rebuild_sorter (result.state, select);
     }
 
+    /** The outline of the presentation, in the side pane when View ▸ Outline is on (test access). */
+    public OutlineView outline_view { get; private set; }
+    private Gtk.Stack side_pane = new Gtk.Stack () { hhomogeneous = false };
+    private Gtk.Paned paned;
+
+    private void show_outline (bool shown) {
+        side_pane.visible_child_name = shown ? "outline" : "slides";
+        paned.position = shown ? 340 : 200;
+        if (shown) {
+            outline_view.refresh.begin ();
+        } else {
+            outline_view.flush ();
+        }
+    }
+
     private bool following_engine = false;
 
     private async void rebuild_sorter (Json.Object? state, int select, bool follow = false) {
@@ -1976,6 +2041,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
             return;
         }
         flush_notes ();
+        outline_view.flush ();
         var row = sorter.get_selected_row ();
         var start = from_current && row != null ? row.get_index () : 0;
         show = new SlideShow (application, session, slide_total, start, slide_view.slide_width, slide_view.slide_height);
@@ -2165,6 +2231,7 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
 
     private async void run_history (string command) {
         flush_notes ();
+        outline_view.flush ();
         var result = yield session.execute (command);
         on_edited (result.state);
         yield sync_sorter (result.state);

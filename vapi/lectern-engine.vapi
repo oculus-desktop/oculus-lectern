@@ -54,6 +54,7 @@ namespace LecternEngine {
         public int run (string command, string? params_json);
         [CCode (cname = "lc_session_state")]
         public string? get_state ();
+        public string? outline ();
         public string? commands ();
         public string? take_requests ();
         public int slide_count ();

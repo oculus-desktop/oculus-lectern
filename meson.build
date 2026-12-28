@@ -50,6 +50,7 @@ app_sources = files(
     'src/Widgets/CommentsPopover.vala',
     'src/Widgets/AnimationPopover.vala',
     'src/Widgets/DesignPopover.vala',
+    'src/Widgets/OutlineView.vala',
     'src/Widgets/MediaPlayer.vala',
     'src/Widgets/ShapePopover.vala',
     'src/Widgets/SpellingDialog.vala',

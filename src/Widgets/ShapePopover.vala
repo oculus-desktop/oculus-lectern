@@ -37,7 +37,7 @@ public class Lectern.ShapePopover : Gtk.Popover {
         order.append (command_button ("go-down-symbolic", _("Send Backward"), "arrange.sendBackward"));
         order.append (command_button ("go-bottom-symbolic", _("Send to Back"), "arrange.sendToBack"));
         box.append (order);
-        var turn = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        turn = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         turn.add_css_class ("linked");
         turn.append (command_button ("object-rotate-left-symbolic", _("Rotate Left"), "arrange.rotateLeft"));
         turn.append (command_button ("object-rotate-right-symbolic", _("Rotate Right"), "arrange.rotateRight"));
@@ -82,6 +82,12 @@ public class Lectern.ShapePopover : Gtk.Popover {
     }
 
     private Gtk.Button apply;
+    private Gtk.Box turn;
+
+    /** Whether the rotate and flip buttons apply to the selection (test access). */
+    public bool can_turn {
+        get { return turn.sensitive; }
+    }
     private Gtk.Box theme_fill = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
     private Gtk.Box theme_line = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
 
@@ -273,7 +279,8 @@ public class Lectern.ShapePopover : Gtk.Popover {
     }
 
     // Shows the selected shape's box in the fields.
-    private async void read_geometry () {
+    /** Reads the selection again (the popover does this when it opens). */
+    public async void read_geometry () {
         var result = yield session.execute ("shape.inspect", "{}");
         // With nothing selected there is no position or size to show or change.
         var selected = result.ok && result.result != null;
@@ -284,6 +291,9 @@ public class Lectern.ShapePopover : Gtk.Popover {
             }
         }
         apply.sensitive = selected;
+        var fixed_frame = result.state != null && !result.state.get_boolean_member_with_default ("turnable", true);
+        turn.sensitive = !fixed_frame;
+        turn.tooltip_text = fixed_frame ? _("Tables and charts cannot be rotated or flipped") : null;
         if (!selected) {
             return;
         }

@@ -128,6 +128,18 @@ public class Lectern.Engine.Session : OculusCraft.EngineSession {
         return value.to_str (buffer);
     }
 
+    /** Every slide's title and bullets, for the outline view (see the bridge's `state::outline`). */
+    public async Json.Array? outline () {
+        Json.Array? slides = null;
+        yield on_engine ((handle) => {
+            var node = parse (handle.outline ());
+            if (node != null && node.get_node_type () == Json.NodeType.ARRAY) {
+                slides = node.get_array ();
+            }
+        });
+        return slides;
+    }
+
     /** What a slide says, for the notes pane and for finding text. */
     public class SlideText : Object {
         public string title { get; set; default = ""; }

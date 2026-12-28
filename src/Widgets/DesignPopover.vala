@@ -4,6 +4,7 @@ public class Lectern.DesignPopover : Gtk.Popover {
     private Gtk.ListBox themes = new Gtk.ListBox () { selection_mode = Gtk.SelectionMode.NONE };
     private Gtk.Box variants = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
     private bool loaded = false;
+    private Gtk.Button restore = new Gtk.Button.with_label (_("Restore This Presentation’s Theme")) { visible = false };
 
     /** A theme or variant was applied; carries the state after it. */
     public signal void applied (Json.Object? state);
@@ -26,6 +27,8 @@ public class Lectern.DesignPopover : Gtk.Popover {
         box.append (variants_title);
         box.append (variants);
         box.append (themes_title);
+        restore.clicked.connect (() => apply.begin ("design.theme", "{\"opened\":true}"));
+        box.append (restore);
         box.append (scroller);
         child = box;
         // The lists are read when the popover opens, so they follow the open deck.
@@ -137,6 +140,12 @@ public class Lectern.DesignPopover : Gtk.Popover {
                 variants.append (button);
             }
         }
+        // Offered for a presentation that came with a theme of its own
+        var opened = gallery.has_member ("opened") && !gallery.get_null_member ("opened") ? gallery.get_object_member ("opened") : null;
+        var own = opened != null && opened.has_member ("theme") && !opened.get_null_member ("theme")
+            ? opened.get_object_member ("theme") : null;
+        restore.visible = own != null;
+        restore.sensitive = own != null && !own.get_boolean_member ("applied");
         var current_theme = current != null ? current.get_string_member ("theme") : "";
         themes.remove_all ();
         var list = gallery.get_array_member ("themes");
@@ -160,6 +169,11 @@ public class Lectern.DesignPopover : Gtk.Popover {
             themes.append (button);
         }
         loaded = true;
+    }
+
+    /** The restore button (test access). */
+    public Gtk.Button restore_button {
+        get { return restore; }
     }
 
     /** Whether the lists were read at least once (test access). */
