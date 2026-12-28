@@ -17,3 +17,5 @@ mythes-devel
 hunspell-devel
 mythes-en
 gstreamer1-plugins-base
+# Granite 9's look; without it the window tests run in GTK's Default theme, with other widget sizes
+oculus-stylesheet
