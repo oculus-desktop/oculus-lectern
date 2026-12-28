@@ -1037,6 +1037,44 @@ private async void stage_thesaurus (Lectern.Application app) {
     assert_cmpint (window.thesaurus_dialog.synonym_count, CompareOperator.GT, 0);
     window.thesaurus_dialog.response (Gtk.ResponseType.CLOSE);
     yield settle (300);
+    assert_false (yield window.look_up ("qzxqzx"));
+    assert_null (window.thesaurus_dialog);
+
+    // Picking a synonym replaces the word at the caret
+    var box = yield window.engine.execute ("insert.textBox", "{\"text\":\"happy\"}");
+    assert_true (box.ok);
+    var id = object_of (box.result).get_int_member ("id");
+    assert_true ((yield window.engine.execute ("text.edit", "{\"id\":%lld,\"at\":[0,2]}".printf (id))).ok);
+    assert_true (yield window.look_up ());
+    var synonym = first_synonym (window.thesaurus_dialog);
+    assert_nonnull (synonym);
+    synonym.clicked ();
+    yield settle (500);
+    var after = yield window.engine.execute ("shape.inspect", "{\"id\":%lld}".printf (id));
+    assert_false ("\"happy\"" in after.result);
+    assert_null (window.thesaurus_dialog);
+}
+
+private Json.Object object_of (string json) {
+    try {
+        return Json.from_string (json).get_object ();
+    } catch (Error e) {
+        error ("%s", e.message);
+    }
+}
+
+// The dialog's synonym buttons are the flat ones
+private Gtk.Button? first_synonym (Gtk.Widget root) {
+    if (root is Gtk.Button && root.has_css_class ("flat") && root.get_parent () is Gtk.FlowBoxChild) {
+        return (Gtk.Button) root;
+    }
+    for (var child = root.get_first_child (); child != null; child = child.get_next_sibling ()) {
+        var found = first_synonym (child);
+        if (found != null) {
+            return found;
+        }
+    }
+    return null;
 }
 
 private async void stage_charts (Lectern.Application app) {

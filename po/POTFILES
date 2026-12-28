@@ -12,5 +12,5 @@ src/Widgets/PresenterView.vala
 src/Widgets/ShapePopover.vala
 src/Widgets/SlideShow.vala
 src/Widgets/SpellingDialog.vala
-src/Widgets/ThesaurusDialog.vala
+subprojects/oculus-craft/src/ThesaurusDialog.vala
 src/Widgets/TransitionPopover.vala

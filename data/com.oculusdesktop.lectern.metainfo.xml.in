@@ -48,6 +48,17 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="@VERSION@" date="@DATE@">
+      <description>
+        <p>A newer presentation engine, and new ways to work with your slides:</p>
+        <ul>
+          <li>An outline view to write and rearrange the text of your slides</li>
+          <li>Restore the theme a presentation had when you opened it</li>
+          <li>Export a smaller PDF</li>
+          <li>Pictures keep their vector versions when saving</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.1" date="2026-12-19">
       <description>
         <ul>

@@ -1492,28 +1492,47 @@ public class Lectern.MainWindow : OculusCraft.DocumentWindow {
         return true;
     }
 
+    private async void replace_word (string synonym) {
+        var result = yield session.execute ("review.replaceWord",
+            "{\"with\":%s}".printf (Json.to_string (new Json.Node.alloc ().init_string (synonym), false)));
+        if (result.ok) {
+            on_edited (result.state);
+            slide_view.refresh ();
+        }
+    }
+
     /** The open thesaurus dialog, if any (test access). */
-    public ThesaurusDialog? thesaurus_dialog { get; private set; default = null; }
+    public OculusCraft.ThesaurusDialog? thesaurus_dialog { get; private set; default = null; }
 
     /** Looks up the word at the caret; false when there is nothing to show. */
     public async bool look_up (string? word = null) {
-        var dialog = new ThesaurusDialog (session) { transient_for = this };
-        dialog.replaced.connect ((state) => {
-            on_edited (state);
-            slide_view.refresh ();
-        });
-        if (!(yield dialog.lookup (word))) {
-            var found = dialog.word;
+        var target = word;
+        if (target == null) {
+            // The engine knows the word under the caret or in the selection.
+            var result = yield session.execute ("review.thesaurus", "{}");
+            if (result.ok && result.result != null) {
+                try {
+                    target = Json.from_string (result.result).get_object ().get_string_member ("word");
+                } catch (Error e) {
+                    debug ("thesaurus: %s", e.message);
+                }
+            }
+        }
+        if (target == null || target.strip () == "") {
+            toast (_("Select or place the caret in a word to look it up"));
+            return false;
+        }
+        var dialog = new OculusCraft.ThesaurusDialog () { transient_for = this };
+        dialog.chosen.connect ((found, index, synonym) => replace_word.begin (synonym));
+        if (!dialog.look_up (target)) {
             dialog.destroy ();
-            toast (found == null ? _("Select or place the caret in a word to look it up")
-                                 : _("No synonyms found for “%s”").printf (found));
+            toast (_("No synonyms found for “%s”").printf (target));
             return false;
         }
         thesaurus_dialog = dialog;
-        dialog.close_request.connect (() => {
-            thesaurus_dialog = null;
-            return false;
-        });
+        // Closing destroys the dialog, without a close request and not before the last reference goes
+        dialog.response.connect (() => thesaurus_dialog = null);
+        dialog.chosen.connect (() => thesaurus_dialog = null);
         dialog.present ();
         return true;
     }

@@ -1,7 +1,7 @@
 project(
     'com.oculusdesktop.lectern',
-    'vala', 'c', 'cpp',
-    version: '0.1.1',
+    'vala', 'c',
+    version: '27.0',
     meson_version: '>=0.58.0'
 )
 
@@ -21,7 +21,10 @@ add_project_arguments('-DGETTEXT_PACKAGE="@0@"'.format (meson.project_name()), l
 config_data = configuration_data()
 config_data.set_quoted('LOCALEDIR', join_paths(get_option('prefix'), get_option('localedir')))
 config_data.set_quoted('GETTEXT_PACKAGE', meson.project_name())
-config_data.set_quoted('VERSION', meson.project_version())
+# The release this source is built from: the 27.0-N tag CI put on it
+app_version = run_command('sh', oculuscraft_proj.get_variable('app_version'), meson.project_source_root(),
+    check: true).stdout().strip()
+config_data.set_quoted('VERSION', app_version)
 config_file = configure_file(
     input: 'src/Config.vala.in',
     output: '@BASENAME@',
@@ -40,7 +43,6 @@ app_sources = files(
     'src/AskTools.vala',
     'src/Style.vala',
     'src/Engine/Session.vala',
-    'src/Engine/Thesaurus.vala',
     'src/Widgets/SlideView.vala',
     'src/Widgets/DeckFinder.vala',
     'src/Widgets/FormatBar.vala',
@@ -51,23 +53,9 @@ app_sources = files(
     'src/Widgets/MediaPlayer.vala',
     'src/Widgets/ShapePopover.vala',
     'src/Widgets/SpellingDialog.vala',
-    'src/Widgets/ThesaurusDialog.vala',
     'src/Widgets/TransitionPopover.vala',
     'src/Widgets/SlideShow.vala',
     'src/Widgets/PresenterView.vala',
-)
-
-# libmythes is C++; this small library gives it a C face for Vala.
-thesaurus_lib = static_library(
-    'lectern-thesaurus',
-    'src/thesaurus/lectern-thesaurus.cpp',
-    dependencies: [dependency('mythes'), dependency('glib-2.0')],
-    cpp_args: ['-fPIC'],
-)
-thesaurus_dep = declare_dependency(
-    link_with: thesaurus_lib,
-    include_directories: include_directories('src/thesaurus'),
-    dependencies: meson.get_compiler('cpp').find_library('mythes-1.2'),
 )
 
 app_deps = [
@@ -83,10 +71,8 @@ app_deps = [
     dependency('gstreamer-1.0'),
     dependency('gstreamer-app-1.0'),
     engine_dep,
-    thesaurus_dep,
     meson.get_compiler('c').find_library('m'),
-    meson.get_compiler('vala').find_library('lectern-engine', dirs: join_paths(meson.project_source_root(), 'vapi')),
-    meson.get_compiler('vala').find_library('lectern-thesaurus', dirs: join_paths(meson.project_source_root(), 'vapi'))
+    meson.get_compiler('vala').find_library('lectern-engine', dirs: join_paths(meson.project_source_root(), 'vapi'))
 ]
 
 executable(

@@ -37,7 +37,7 @@ modules:
       # it together with any change to the API the app uses.
       - type: git
         url: https://github.com/oculus-desktop/oculus-craft.git
-        commit: 1d92b16c6d735302b6ab50453ab037f514ffb0ab
+        commit: a078844b98d83d26cf53a24e1a10ef98c8a442d1
         dest: subprojects/oculus-craft
         skip:
           - .flatpak-builder

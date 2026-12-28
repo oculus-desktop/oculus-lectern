@@ -34,32 +34,6 @@ private void session_down (void* fixture) {
     session = null;
 }
 
-// A thesaurus folder holding one English word, removed afterwards
-private string? mythes_dir = null;
-
-private void mythes_up (void* fixture) {
-    try {
-        mythes_dir = DirUtils.make_tmp ("lectern-mythes-XXXXXX");
-        FileUtils.set_contents (Path.build_filename (mythes_dir, "th_en_US_v2.dat"), "UTF-8\nhappy|1\n(adj)|glad\n");
-        FileUtils.set_contents (Path.build_filename (mythes_dir, "th_en_US_v2.idx"), "UTF-8\n1\nhappy|6\n");
-    } catch (FileError e) {
-        error ("%s", e.message);
-    }
-    Environment.set_variable ("LECTERN_MYTHES_DIR", mythes_dir, true);
-}
-
-private void mythes_down (void* fixture) {
-    // GLib also calls this for a case that a filtered run leaves out, which was never set up
-    if (mythes_dir == null) {
-        return;
-    }
-    Environment.unset_variable ("LECTERN_MYTHES_DIR");
-    FileUtils.unlink (Path.build_filename (mythes_dir, "th_en_US_v2.dat"));
-    FileUtils.unlink (Path.build_filename (mythes_dir, "th_en_US_v2.idx"));
-    DirUtils.remove (mythes_dir);
-    mythes_dir = null;
-}
-
 // Opens the fixture deck in the case's session
 private async void open_fixture (out int slides) {
     var opened = yield session.open (Environment.get_variable ("LECTERN_FIXTURE"));
@@ -137,21 +111,8 @@ private async void check_replace () {
     assert_cmpint64 (fresh.state.get_int_member ("slides"), CompareOperator.GE, 1);
 }
 
-// A locale that names no language gets the English thesaurus
-void check_thesaurus_fallback () {
-    var dat = Path.build_filename (mythes_dir, "th_en_US_v2.dat");
-    foreach (unowned var locale in new string[] { "C", "C.UTF-8", "POSIX" }) {
-        var thesaurus = new Lectern.Thesaurus (locale);
-        assert_cmpstr (thesaurus.source, CompareOperator.EQ, dat);
-        assert_cmpint (thesaurus.lookup ("happy").length, CompareOperator.EQ, 1);
-    }
-}
-
 int main (string[] args) {
     Test.init (ref args);
-    var thesaurus = new TestSuite ("thesaurus");
-    thesaurus.add (new TestCase ("fallback", mythes_up, (fixture) => check_thesaurus_fallback (), mythes_down));
-    TestSuite.get_root ().add_suite ((owned) thesaurus);
     var sessions = new TestSuite ("session");
     sessions.add (new TestCase ("new-deck", session_up, (fixture) => run_case ((done) => {
         check_new_deck.begin ((obj, res) => {
